@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Node
+node_modules/
+
+# FAISS cache
+.faiss_cache/
+
+# Logs
+*.log
+
+# Uploads (keep .gitkeep)
+api/uploads/*.pdf
+
+# pytest
+.pytest_cache/
+
+# Local backup copies and temporary files
+* - Copy*
+* - Copy*/
+*.bak
+*.tmp
