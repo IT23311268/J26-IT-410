@@ -113,9 +113,27 @@ try:
     from routes.literature import router as m2_literature_router
     from routes.papers import router as m2_papers_router
 
-    app.include_router(m2_health_router)
-    app.include_router(m2_literature_router)
-    app.include_router(m2_papers_router)
+    # Mounted under /verify, not at the root.
+    #
+    # Both halves define GET /health and GET /papers. FastAPI answers with
+    # whichever route was registered first, and this block runs before Member
+    # 1's route definitions below -- so unprefixed, Member 2's versions won
+    # and two of Member 1's tests failed on the shadowing:
+    #
+    #   test_health            AssertionError: assert 'healthy' == 'ok'
+    #   test_ingest_then_fetch KeyError: 'paper_ids'
+    #
+    # The prefix gives each half its own namespace instead of a race:
+    #
+    #   /health   /papers           Member 1, ingestion   (391 tests pin these)
+    #   /verify/health              Member 2, verification
+    #   /verify/papers  /verify/... Member 2, verification
+    #
+    # Member 2's React client needs its axios baseURL changed to match, e.g.
+    # axios.create({ baseURL: "http://127.0.0.1:8000/verify" }).
+    app.include_router(m2_health_router, prefix="/verify")
+    app.include_router(m2_literature_router, prefix="/verify")
+    app.include_router(m2_papers_router, prefix="/verify")
     VERIFICATION_AVAILABLE = True
 except Exception as exc:  # pragma: no cover - depends on local installs
     _VERIFICATION_IMPORT_ERROR = f"{type(exc).__name__}: {exc}"
