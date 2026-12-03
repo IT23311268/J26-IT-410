@@ -14,10 +14,10 @@ import sys
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend"))
 
-from src.ingest import load_document                     # noqa: E402
-from src.models import BlockType, ParsedDocument, TextBlock   # noqa: E402
+from engine.stage1_ingest import load_document                     # noqa: E402
+from engine.models import BlockType, ParsedDocument, TextBlock   # noqa: E402
 
 SAMPLE_PDF = os.path.join("data", "input", "sample_paper.pdf")
 

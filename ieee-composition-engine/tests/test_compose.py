@@ -1,5 +1,5 @@
 """
-Tests for stage 5 (composition).
+Tests for stage 4 (composition).
 
 Gemini is NEVER called here. A FakeLLM supplies prepared answers - including
 deliberately wrong ones - so we can prove the checks reject bad AI output.
@@ -16,20 +16,21 @@ import sys
 import docx
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend"))
 
-from src.compose import FakeLLM, NoLLM, compose                         # noqa: E402
-from src.compose.citations import convert_citations                     # noqa: E402
-from src.compose.front_matter import extract_terms, ieee_case, tidy_terms  # noqa: E402
-from src.compose.grounding import numbers_supported, same_citations     # noqa: E402
-from src.compose.ieee_text import apply_text_rules                      # noqa: E402
-from src.compose.llm import make_llm, parse_json_reply                  # noqa: E402
-from src.compose.references import (format_ieee, ieee_author_list, initials,   # noqa: E402
+from engine.stage4_compose import FakeLLM, NoLLM, compose                         # noqa: E402
+from engine.stage4_compose.citations import convert_citations                     # noqa: E402
+from engine.stage4_compose.front_matter import extract_terms, ieee_case, tidy_terms  # noqa: E402
+from engine.stage4_compose.grounding import numbers_supported, same_citations     # noqa: E402
+from engine.stage4_compose.ieee_text import apply_text_rules                      # noqa: E402
+from engine.stage4_compose.llm import make_llm, parse_json_reply                  # noqa: E402
+from engine.stage4_compose.references import (format_ieee, ieee_author_list, initials,   # noqa: E402
                                     parse_reference_rules, segments_to_text)
-from src.ingest import PackageError, load_document, read_package        # noqa: E402
-from src.models import Element, Section, StructuredPaper                # noqa: E402
-from src.render import render_docx                                      # noqa: E402
-from src.structure import map_to_ieee, structure_document               # noqa: E402
+from engine.stage1_ingest import PackageError, load_document, read_package        # noqa: E402
+from engine.models import Element, Section, StructuredPaper                # noqa: E402
+from engine.stage6_render import render_docx                                      # noqa: E402
+from engine.stage2_structure import structure_document
+from engine.stage3_mapping import map_to_ieee               # noqa: E402
 
 SAMPLE_PDF = os.path.join("data", "input", "sample_paper.pdf")
 SAMPLE_PACKAGE = os.path.join("data", "input", "sample_verified_content.json")
@@ -287,7 +288,7 @@ def test_json_reply_with_fences():
 
 def test_no_api_key_means_rules_only(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "")
-    monkeypatch.setattr("src.compose.llm.PROJECT_ROOT", "/nonexistent")
+    monkeypatch.setattr("engine.stage4_compose.llm.PROJECT_ROOT", "/nonexistent")
     assert not make_llm().available
     assert not make_llm(offline=True).available
 
@@ -348,7 +349,7 @@ class _Reply:
 def _gemini_with(responses, tmp_path, monkeypatch):
     """A real GeminiLLM whose network call is replaced by a script of replies."""
     from google.genai import errors
-    from src.compose import llm as llm_module
+    from engine.stage4_compose import llm as llm_module
     monkeypatch.setattr(llm_module, "CACHE_DIR", str(tmp_path / "cache"))
     client = llm_module.GeminiLLM("fake-key", models=["model-a", "model-b"], sleep=lambda s: None)
     calls = []
@@ -378,7 +379,7 @@ def test_gemini_answers_are_cached(tmp_path, monkeypatch):
 
 
 def test_bad_api_key_becomes_a_clear_message(tmp_path, monkeypatch):
-    from src.compose.llm import LLMUnavailable
+    from engine.stage4_compose.llm import LLMUnavailable
     client, _ = _gemini_with([400], tmp_path, monkeypatch)
     with pytest.raises(LLMUnavailable, match="GEMINI_API_KEY"):
         client.ask_json("t", "prompt")

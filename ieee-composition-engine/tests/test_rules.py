@@ -1,5 +1,5 @@
 """
-Tests for the IEEE rulebook (src/rules/ieee_rules.py) and the rules added with it.
+Tests for the IEEE rulebook (backend/engine/rules/ieee_rules.py) and the rules added with it.
 
 Run with:   pytest -q
 
@@ -19,17 +19,17 @@ import docx
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "backend"))
 
-from src.compose.front_matter import apply_front_matter_rules, clean_abstract   # noqa: E402
-from src.compose.ieee_text import apply_caption_rules, apply_text_rules, number_style_counts          # noqa: E402
-from src.compose.references import abbreviate_venue, format_ieee, segments_to_text  # noqa: E402
-from src.evaluate import compliance                                              # noqa: E402
-from src.models import Element, Section, StructuredPaper                         # noqa: E402
-from src.render import ieee_style as S                                           # noqa: E402
-from src.render import render_docx                                               # noqa: E402
-from src.rules import ieee_rules as R                                            # noqa: E402
-from src.structure import map_to_ieee                                            # noqa: E402
+from engine.stage4_compose.front_matter import apply_front_matter_rules, clean_abstract   # noqa: E402
+from engine.stage4_compose.ieee_text import apply_caption_rules, apply_text_rules, number_style_counts          # noqa: E402
+from engine.stage4_compose.references import abbreviate_venue, format_ieee, segments_to_text  # noqa: E402
+from engine.stage7_score import compliance                                              # noqa: E402
+from engine.models import Element, Section, StructuredPaper                         # noqa: E402
+from engine.stage6_render import ieee_style as S                                           # noqa: E402
+from engine.stage6_render import render_docx                                               # noqa: E402
+from engine.rules import ieee_rules as R                                            # noqa: E402
+from engine.stage3_mapping import map_to_ieee                                            # noqa: E402
 
 
 # ---------------------------------------------------------------------------

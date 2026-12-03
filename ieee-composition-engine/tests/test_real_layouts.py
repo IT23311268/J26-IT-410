@@ -12,13 +12,14 @@ import sys
 
 import pymupdf
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend"))
 
-from src.ingest import load_document                                   # noqa: E402
-from src.models import BlockType, ParsedDocument, TextBlock            # noqa: E402
-from src.structure import map_to_ieee, structure_document              # noqa: E402
-from src.structure.assembler import _split_authors                     # noqa: E402
-from src.structure.classifier import classify, is_math_fragment        # noqa: E402
+from engine.stage1_ingest import load_document                                   # noqa: E402
+from engine.models import BlockType, ParsedDocument, TextBlock            # noqa: E402
+from engine.stage2_structure import structure_document
+from engine.stage3_mapping import map_to_ieee              # noqa: E402
+from engine.stage2_structure.assembler import _split_authors                     # noqa: E402
+from engine.stage2_structure.classifier import classify, is_math_fragment        # noqa: E402
 
 
 def _block(text, size=10.0, max_size=None, bold=False, y=0.0, page=1):

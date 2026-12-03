@@ -21,11 +21,12 @@ import pymupdf
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "backend"))
 
-from src.ingest import load_document                      # noqa: E402
-from src.structure import map_to_ieee, structure_document  # noqa: E402
-from src.structure.assembler import parse_affiliations, parse_authors  # noqa: E402
+from engine.stage1_ingest import load_document                      # noqa: E402
+from engine.stage2_structure import structure_document
+from engine.stage3_mapping import map_to_ieee  # noqa: E402
+from engine.stage2_structure.assembler import parse_affiliations, parse_authors  # noqa: E402
 
 AUTHORS = [("Shangyin Tan", "1"), ("Ben Zhou", "1,3"), ("Lakshya A Agrawal", "1"),
            ("Jialin Zhang", "2"), ("Alex Dimakis", "1,3"), ("Matei Zaharia", "1")]
@@ -144,7 +145,7 @@ def test_parse_affiliations():
 
 
 def test_word_file_lists_each_author_separately(teaser, tmp_path):
-    from src.render import render_docx
+    from engine.stage6_render import render_docx
     _, paper = teaser
     path = str(tmp_path / "authors.docx")
     render_docx(paper, path)

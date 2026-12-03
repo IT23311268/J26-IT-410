@@ -1,5 +1,5 @@
 """
-Tests for Step 6: visual extraction, contextual placement, compliance score.
+Tests for stages 5 and 7: visual extraction, contextual placement, compliance score.
 
 Run with:   pytest -q
 """
@@ -14,16 +14,17 @@ import docx
 import pymupdf
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend"))
 
-from src.compose import NoLLM, compose                                  # noqa: E402
-from src.evaluate import evaluate                                       # noqa: E402
-from src.ingest import load_document                                    # noqa: E402
-from src.models import Element, Section, StructuredPaper                # noqa: E402
-from src.placement import mentions, place_visuals                       # noqa: E402
-from src.render import render_docx                                      # noqa: E402
-from src.structure import map_to_ieee, structure_document               # noqa: E402
-from src.visuals import export_visuals                                  # noqa: E402
+from engine.stage4_compose import NoLLM, compose                                  # noqa: E402
+from engine.stage7_score import evaluate                                       # noqa: E402
+from engine.stage1_ingest import load_document                                    # noqa: E402
+from engine.models import Element, Section, StructuredPaper                # noqa: E402
+from engine.stage5_visuals import mentions, place_visuals                       # noqa: E402
+from engine.stage6_render import render_docx                                      # noqa: E402
+from engine.stage2_structure import structure_document
+from engine.stage3_mapping import map_to_ieee               # noqa: E402
+from engine.stage5_visuals import export_visuals                                  # noqa: E402
 
 SAMPLE_PDF = os.path.join("data", "input", "sample_paper.pdf")
 

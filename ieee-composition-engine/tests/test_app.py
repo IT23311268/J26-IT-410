@@ -1,5 +1,5 @@
 """
-Tests for Step 7 - the shared pipeline and the Streamlit web page.
+Tests for the shared pipeline and the older Streamlit web page.
 
 Run with:   pytest -q
 
@@ -18,12 +18,12 @@ import zipfile
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "backend"))
 
-from src.compose.llm import NoLLM                               # noqa: E402
-from src.evaluate.compliance import Check, ComplianceReport     # noqa: E402
-from src.pipeline import STAGES, run_pipeline                   # noqa: E402
-from src.ui import views as V                                   # noqa: E402
+from engine.stage4_compose.llm import NoLLM                               # noqa: E402
+from engine.stage7_score.compliance import Check, ComplianceReport     # noqa: E402
+from engine.pipeline import STAGES, run_pipeline                   # noqa: E402
+from engine.web_helpers import views as V                                   # noqa: E402
 
 SAMPLE_PDF = os.path.join(ROOT, "data", "input", "sample_paper.pdf")
 PACKAGE = os.path.join(ROOT, "data", "input", "sample_verified_content.json")
@@ -112,9 +112,9 @@ def test_web_page_composes_the_sample_paper(tmp_path, monkeypatch):
 
     monkeypatch.setenv("GEMINI_API_KEY", "")                  # rules only
     monkeypatch.setenv("IEEE_OUTPUT_DIR", str(tmp_path))
-    monkeypatch.chdir(ROOT)
+    monkeypatch.chdir(os.path.join(ROOT, "legacy_streamlit_page"))
 
-    app = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=180).run()
+    app = AppTest.from_file(os.path.join(ROOT, "legacy_streamlit_page", "app.py"), default_timeout=180).run()
     assert not app.exception
     paper_choice = next(r for r in app.radio if r.label == "Paper")
     assert paper_choice.value == "sample_paper.pdf"           # sample picked by default

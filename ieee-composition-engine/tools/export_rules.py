@@ -3,7 +3,7 @@ export_rules.py - write the IEEE rulebook as a readable table.
 
     python tools/export_rules.py
 
-Reads src/rules/ieee_rules.py and writes docs/IEEE_RULES.md: every rule with
+Reads backend/engine/rules/ieee_rules.py and writes docs/IEEE_RULES.md: every rule with
 its ID, value, status, source, the file that applies it and the compliance
 check that tests it. Run it again after changing the rulebook (a test fails
 if the document is out of date).
@@ -15,9 +15,9 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "backend"))
 
-from src.rules import ieee_rules as R          # noqa: E402
+from engine.rules import ieee_rules as R          # noqa: E402
 
 OUT = os.path.join(ROOT, "docs", "IEEE_RULES.md")
 STATUS = {R.ENFORCED: "Applied automatically", R.CHECKED: "Checked and reported",
@@ -34,7 +34,7 @@ def build() -> str:
         "# IEEE Rulebook",
         "",
         "Every IEEE formatting rule the IEEE Manuscript Composition Engine follows.",
-        "This file is generated from `src/rules/ieee_rules.py` by `python tools/export_rules.py`;",
+        "This file is generated from `backend/engine/rules/ieee_rules.py` by `python tools/export_rules.py`;",
         "edit the rulebook, not this file.",
         "",
         f"**{len(R.RULES)} rules:** {counts[R.ENFORCED]} applied automatically, "

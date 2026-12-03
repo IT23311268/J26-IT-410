@@ -11,12 +11,13 @@ import sys
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend"))
 
-from src.ingest import load_document                                   # noqa: E402
-from src.models import Element, Section, StructuredPaper               # noqa: E402
-from src.structure import map_to_ieee, structure_document              # noqa: E402
-from src.structure.ieee_mapper import score_section, to_letter, to_roman  # noqa: E402
+from engine.stage1_ingest import load_document                                   # noqa: E402
+from engine.models import Element, Section, StructuredPaper               # noqa: E402
+from engine.stage2_structure import structure_document
+from engine.stage3_mapping import map_to_ieee              # noqa: E402
+from engine.stage3_mapping.ieee_mapper import score_section, to_letter, to_roman  # noqa: E402
 
 SAMPLE_PDF = os.path.join("data", "input", "sample_paper.pdf")
 

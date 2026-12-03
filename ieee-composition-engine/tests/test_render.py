@@ -1,5 +1,5 @@
 """
-Tests for stage 4 (the IEEE Word renderer).
+Tests for stage 6 (the IEEE Word renderer).
 
 These open the .docx the engine wrote and check the IEEE rules are really in
 it - the page size, margins, columns, fonts, headings and captions - rather
@@ -18,13 +18,14 @@ import pytest
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend"))
 
-from src.ingest import load_document                                   # noqa: E402
-from src.models import Element, Section, StructuredPaper               # noqa: E402
-from src.render import render_docx                                     # noqa: E402
-from src.render import ieee_style as S                                 # noqa: E402
-from src.structure import map_to_ieee, structure_document              # noqa: E402
+from engine.stage1_ingest import load_document                                   # noqa: E402
+from engine.models import Element, Section, StructuredPaper               # noqa: E402
+from engine.stage6_render import render_docx                                     # noqa: E402
+from engine.stage6_render import ieee_style as S                                 # noqa: E402
+from engine.stage2_structure import structure_document
+from engine.stage3_mapping import map_to_ieee              # noqa: E402
 
 SAMPLE_PDF = os.path.join("data", "input", "sample_paper.pdf")
 

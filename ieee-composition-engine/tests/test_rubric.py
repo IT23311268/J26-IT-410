@@ -1,5 +1,5 @@
 """
-Tests for the rubric-based IEEE evaluation (src/rubric/).
+Tests for the rubric-based IEEE evaluation (backend/engine/rubric/).
 
 Run with:   pytest -q
 
@@ -20,13 +20,13 @@ import pytest
 from docx.oxml.ns import qn
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "backend"))
 
-from src.compose.llm import NoLLM                      # noqa: E402
-from src.pipeline import run_pipeline                  # noqa: E402
-from src.rubric import rubric_score                    # noqa: E402
-from src.rubric.export import rubric_workbook          # noqa: E402
-from src.rules import ieee_rules as R                  # noqa: E402
+from engine.stage4_compose.llm import NoLLM                      # noqa: E402
+from engine.pipeline import run_pipeline                  # noqa: E402
+from engine.rubric import rubric_score                    # noqa: E402
+from engine.rubric.export import rubric_workbook          # noqa: E402
+from engine.rules import ieee_rules as R                  # noqa: E402
 
 SAMPLE_PDF = os.path.join(ROOT, "data", "input", "sample_paper.pdf")
 
@@ -129,8 +129,8 @@ def test_annotated_word_file_has_the_rules_in_the_margin(result):
 
 
 def test_preview_highlights_the_exact_place(result):
-    from src.ui.preview import build_preview
-    from src.ui.rubric_tab import highlights_for
+    from engine.web_helpers.preview import build_preview
+    from engine.web_helpers.rubric_tab import highlights_for
     items = by_id(result)
     page = build_preview(result.paper, highlights_for(items["FIG-02"], 0))
     assert '<mark class="hl hl-cur" id="hl-current">Fig. 1.</mark>' in page
