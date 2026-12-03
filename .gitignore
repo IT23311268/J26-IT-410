@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+.env
+data/processed/*
+!data/processed/.gitkeep
+data/raw/uploads/
+.pytest_cache/
+.DS_Store
+data/cache/
+web/orchestration/node_modules/
