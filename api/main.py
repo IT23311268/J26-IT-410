@@ -94,6 +94,17 @@ app.add_middleware(
         "http://127.0.0.1:3000",
         "http://localhost:5173",
         "http://127.0.0.1:5173",
+        # The app's own origin, both spellings. A browser treats localhost and
+        # 127.0.0.1 as different origins, so a page served from one that calls
+        # the other is a cross-origin request -- which is exactly what Member
+        # 2's client does, since its API host is hard-coded to localhost:8000:
+        #
+        #   Access to fetch at 'http://localhost:8000/api/papers/upload'
+        #   from origin 'http://127.0.0.1:8000' blocked by CORS policy
+        #
+        # Listing both spellings makes that work whichever one is typed.
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -653,3 +664,25 @@ _VERIFY_STATIC = _VERIFY_BUILD / "static"
 
 if _VERIFY_STATIC.is_dir():
     app.mount("/static", StaticFiles(directory=_VERIFY_STATIC), name="verify_static")
+
+
+# Member 2's routers, a second time -- unprefixed, and registered last.
+#
+# They are mounted under /verify above so each half keeps its own namespace.
+# But his committed client calls absolute paths like /api/papers/upload, and
+# rebuilding it to use the prefix is his change to make. Registering the same
+# routers again here, at the end of the file, serves those paths too.
+#
+# The order is the whole point. FastAPI answers with the FIRST matching route,
+# and every one of Member 1's routes is defined above this line, so the two
+# paths both halves define -- /health and /papers -- still belong to the
+# ingestion service. Only paths Member 1 does not define, such as /api/...,
+# fall through to these. `[merge] ok` at startup prints anything that clashes.
+#
+# Once web-verify/package.json sets "homepage": "/verify-ui" and the client is
+# rebuilt against the /verify prefix, this block and the /static mount below
+# can both be deleted.
+if VERIFICATION_AVAILABLE:
+    app.include_router(m2_health_router)
+    app.include_router(m2_literature_router)
+    app.include_router(m2_papers_router)
