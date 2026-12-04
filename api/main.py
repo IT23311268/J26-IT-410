@@ -589,3 +589,43 @@ else:  # pragma: no cover - only hit on a clone that has not built the client
             "<p><a href='/'>The server-rendered views still work.</a></p>",
             status_code=503,
         )
+
+
+# ---------------------------------------------------------------------------
+# Member 2's verification client
+# ---------------------------------------------------------------------------
+# Mounted at /verify-ui, beside Member 1's /app. The two clients are built by
+# different toolchains -- Member 1's with Vite, Member 2's with Create React
+# App -- so they cannot share one source folder or one build folder:
+#
+#   web/         -> api/static/app/     -> /app        (Vite)
+#   web-verify/  -> api/static/verify/  -> /verify-ui  (CRA)
+#
+# Like /app above, the build output is committed, so the demo machine needs
+# neither Node nor a network. `cd web-verify && npm run build` regenerates it.
+#
+# Member 2's client calls the API with axios; its baseURL must point at the
+# prefix his routers are mounted under:
+#
+#   axios.create({ baseURL: "http://127.0.0.1:8000/verify" })
+#
+# Same-origin here, so "/verify" alone works too once it is served from this
+# app rather than from `npm start` on :3000.
+_VERIFY_BUILD = Path(__file__).resolve().parent / "static" / "verify"
+
+if (_VERIFY_BUILD / "index.html").exists():
+    app.mount("/verify-ui", StaticFiles(directory=_VERIFY_BUILD, html=True), name="verify_ui")
+else:  # pragma: no cover - only hit on a clone that has not built the client
+    @app.get("/verify-ui", response_class=HTMLResponse, include_in_schema=False)
+    def verify_ui_not_built() -> HTMLResponse:
+        """Say which command is missing rather than 404-ing."""
+        return HTMLResponse(
+            "<!doctype html><meta charset='utf-8'>"
+            "<title>Client not built</title>"
+            "<body style='font:16px/1.6 system-ui;max-width:52ch;margin:14vh auto;padding:0 24px'>"
+            "<h1 style='font-size:20px'>The verification client has not been built</h1>"
+            "<p>Run <code>cd web-verify &amp;&amp; npm install &amp;&amp; npm run build</code>, "
+            "then reload this page.</p>"
+            "<p><a href='/'>The ingestion views still work.</a></p>",
+            status_code=503,
+        )
