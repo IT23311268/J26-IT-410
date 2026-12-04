@@ -629,3 +629,27 @@ else:  # pragma: no cover - only hit on a clone that has not built the client
             "<p><a href='/'>The ingestion views still work.</a></p>",
             status_code=503,
         )
+
+
+# Member 2's CRA build asks for its own assets at absolute root paths:
+#
+#   GET /static/js/main.ce1fdda4.js    404 Not Found
+#   GET /static/css/main.8fcedfa6.css  404 Not Found
+#
+# Create React App bakes the URL prefix into index.html at build time, and it
+# was built with the default prefix of "/". Served from /verify-ui, the page
+# loads but every asset 404s, so the client renders blank.
+#
+# The proper fix belongs in web-verify/package.json:
+#
+#   "homepage": "/verify-ui",
+#
+# followed by `npm run build` and committing the result. Until that happens,
+# this second mount answers the paths the current build actually asks for.
+# It is safe because the ingestion side serves nothing at /static -- its own
+# client's assets live under /app/assets/ -- and `[merge] ok` above would
+# report a clash if that ever changed.
+_VERIFY_STATIC = _VERIFY_BUILD / "static"
+
+if _VERIFY_STATIC.is_dir():
+    app.mount("/static", StaticFiles(directory=_VERIFY_STATIC), name="verify_static")
