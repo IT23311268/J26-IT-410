@@ -124,27 +124,32 @@ try:
     from routes.literature import router as m2_literature_router
     from routes.papers import router as m2_papers_router
 
-    # Mounted under /verify, not at the root.
+    # Mounted under /api, not at the root.
     #
-    # Both halves define GET /health and GET /papers. FastAPI answers with
-    # whichever route was registered first, and this block runs before Member
-    # 1's route definitions below -- so unprefixed, Member 2's versions won
-    # and two of Member 1's tests failed on the shadowing:
+    # Two reasons, and they happen to be the same reason.
+    #
+    # First, both halves define GET /health and GET /papers. FastAPI answers
+    # with whichever route was registered first, and this block runs before
+    # Member 1's route definitions below -- so unprefixed, Member 2's versions
+    # won and two of Member 1's tests failed on the shadowing:
     #
     #   test_health            AssertionError: assert 'healthy' == 'ok'
     #   test_ingest_then_fetch KeyError: 'paper_ids'
     #
-    # The prefix gives each half its own namespace instead of a race:
+    # Second, /api is the prefix Member 2's own main.py used, so it is what
+    # his committed client already asks for:
     #
-    #   /health   /papers           Member 1, ingestion   (391 tests pin these)
-    #   /verify/health              Member 2, verification
-    #   /verify/papers  /verify/... Member 2, verification
+    #   POST http://localhost:8000/api/papers/upload
     #
-    # Member 2's React client needs its axios baseURL changed to match, e.g.
-    # axios.create({ baseURL: "http://127.0.0.1:8000/verify" }).
-    app.include_router(m2_health_router, prefix="/verify")
-    app.include_router(m2_literature_router, prefix="/verify")
-    app.include_router(m2_papers_router, prefix="/verify")
+    # Prefixing with anything else -- /verify was tried -- leaves his client
+    # 404ing until it is rebuilt. /api keeps it working as-is AND keeps the
+    # two halves out of each other's way:
+    #
+    #   /health  /papers  /ingest  ...   Member 1, ingestion (391 tests)
+    #   /api/health  /api/papers/...     Member 2, verification
+    app.include_router(m2_health_router, prefix="/api")
+    app.include_router(m2_literature_router, prefix="/api")
+    app.include_router(m2_papers_router, prefix="/api")
     VERIFICATION_AVAILABLE = True
 except Exception as exc:  # pragma: no cover - depends on local installs
     _VERIFICATION_IMPORT_ERROR = f"{type(exc).__name__}: {exc}"
@@ -665,24 +670,3 @@ _VERIFY_STATIC = _VERIFY_BUILD / "static"
 if _VERIFY_STATIC.is_dir():
     app.mount("/static", StaticFiles(directory=_VERIFY_STATIC), name="verify_static")
 
-
-# Member 2's routers, a second time -- unprefixed, and registered last.
-#
-# They are mounted under /verify above so each half keeps its own namespace.
-# But his committed client calls absolute paths like /api/papers/upload, and
-# rebuilding it to use the prefix is his change to make. Registering the same
-# routers again here, at the end of the file, serves those paths too.
-#
-# The order is the whole point. FastAPI answers with the FIRST matching route,
-# and every one of Member 1's routes is defined above this line, so the two
-# paths both halves define -- /health and /papers -- still belong to the
-# ingestion service. Only paths Member 1 does not define, such as /api/...,
-# fall through to these. `[merge] ok` at startup prints anything that clashes.
-#
-# Once web-verify/package.json sets "homepage": "/verify-ui" and the client is
-# rebuilt against the /verify prefix, this block and the /static mount below
-# can both be deleted.
-if VERIFICATION_AVAILABLE:
-    app.include_router(m2_health_router)
-    app.include_router(m2_literature_router)
-    app.include_router(m2_papers_router)
