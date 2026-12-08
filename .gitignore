@@ -1,11 +1,80 @@
-venv/
+# Python
 __pycache__/
-*.pyc
-.env
-data/processed/*
-!data/processed/.gitkeep
-data/raw/uploads/
-.pytest_cache/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
 .DS_Store
+Thumbs.db
+
+# Node
+node_modules/
+
+# FAISS cache
+.faiss_cache/
+
+# Logs
+*.log
+
+# Uploads (keep .gitkeep)
+api/uploads/*.pdf
+
+# pytest
+.pytest_cache/
+
+# Local backup copies and temporary files
+* - Copy*
+* - Copy*/
+*.bak
+*.tmp
+*.pyc
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+
+# Data — never commit real papers, PDFs, or generated artifacts
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+*.pdf
+
+# Node — the React client's dependencies.
+#
+# Its BUILD OUTPUT, api/static/app/, is deliberately NOT ignored. That
+# is what lets the demo machine serve /app with neither Node nor a
+# network: `cd web && npm run build` runs on a development machine and
+# the result is committed. Ignoring it would mean every clone — and
+# the laptop plugged into the projector — needs an npm install first.
+web/node_modules/
+npm-debug.log*
+
+# Secrets / env
+.env
+*.key
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Member 4 (orchestration)
 data/cache/
+data/raw/uploads/
 web/orchestration/node_modules/

@@ -25,7 +25,7 @@ RULES FOR CHANGING THIS FILE (additive-only versioning)
   * You may NOT remove or rename a field. A field that is no longer used
     stays, and is described as unused.
   * Fixing a description or an example only: raise the last number (1.0.1).
-  tests/test_schema.py fails if a v1 field disappears.
+  tests/test_orchestration_schema.py fails if a v1 field disappears.
 """
 
 from __future__ import annotations

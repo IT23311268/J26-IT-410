@@ -1,446 +1,393 @@
-# IEEE Manuscript Composition Engine
+<<<<<<< HEAD
+# Hallucination Detection & Citation Verification
 
-**Component 4 of _An AI Research Assistant Pipeline Using RAG_**
+**Claim-level evidence checking for the AI Research Agent Pipeline**
 
-An unstructured research paper (PDF or Word) goes in. A publication-ready,
-two-column **IEEE manuscript** comes out, with an **IEEE compliance score**
-(before vs. after) and a **rubric review** that shows exactly where each IEEE
-rule was applied.
+This branch focuses on checking whether statements in a research draft are supported by the original academic sources and whether their citations match the evidence. Its purpose is to flag unsupported or questionable claims before a manuscript is finalized.
 
----
+## Overview
 
-## Project and member details
+Academic research drafts can include claims that are not fully supported by their cited papers. This component provides a separate **verification step** rather than generating new research content.
 
-| | |
-|---|---|
-| **Project title** | An AI Research Assistant Pipeline Using RAG |
-| **Group ID** | J26-IT-410 |
-| **Module** | IT4010 Research Project, SLIIT |
-| **Component** | 4: IEEE Manuscript Composition Engine |
-| **Member** | **Senarath S.P.J.H** |
-| **Student ID** | **IT21245442** |
-| **Supervisor** | Mr. Eishan Weerasinghe |
-| **Co-supervisor** | Ms. Hansi de Silva |
-| **Git branch** | `feature/-IT21245442-IEEE-composition-engine` |
-| **Status** | All 7 stages built and working · 209 automated tests passing |
+The intended verification workflow is to:
 
----
+1. Review claims from a research draft.
+2. Compare each claim with evidence from the source documents.
+3. Check whether the associated citation supports the claim.
+4. Flag unsupported or conflicting claims for correction and rechecking.
 
-## Contents
+> **Scope:** This is the hallucination-detection and citation-verification component of the wider research pipeline. The workflow above describes its purpose; individual checks and capabilities depend on the current implementation.
 
-1. [What this component does](#1-what-this-component-does)
-2. [Novelty](#2-novelty)
-3. [Results so far](#3-results-so-far)
-4. [Technology stack](#4-technology-stack)
-5. [Folder structure](#5-folder-structure)
-6. [The 7 stages](#6-the-7-stages)
-7. [Algorithms and models](#7-algorithms-and-models)
-8. [The IEEE rulebook](#8-the-ieee-rulebook)
-9. [The IEEE rubric (guided review)](#9-the-ieee-rubric-guided-review)
-10. [Integration with the other components](#10-integration-with-the-other-components)
-11. [Setup](#11-setup-once)
-12. [How to run](#12-how-to-run)
-13. [Outputs](#13-outputs)
-14. [Testing](#14-testing)
-15. [Gemini API key and security](#15-gemini-api-key-and-security)
-16. [Progress and next steps (PP2)](#16-progress-and-next-steps-pp2)
-17. [More documentation](#17-more-documentation)
+## Project Structure
 
----
-
-## 1. What this component does
-
-**The problem.** Formatting a paper to IEEE style by hand takes hours:
-headings, references, citations, captions, the author block, margins and
-figure placement. The IEEE guidelines are long and spread over several
-documents, so mistakes are common. Existing templates only give an empty
-layout; they do not convert a finished paper or show which rules were broken.
-
-**What the engine does.** It reads the paper, rebuilds its structure, maps it
-to the IEEE section skeleton, rewrites references, citations and wording to
-IEEE rules, places every figure and table after the paragraph that first
-mentions it, writes a two-column IEEE Word file, and scores the result.
-
-**Its place in the team pipeline.** It is the **last** component. The other
-three components (ingestion, grounding/verification, knowledge graph) produce
-**verified content**; this engine turns that content into the final IEEE
-manuscript. It accepts their content as a JSON "verified content package"
-(see [section 10](#10-integration-with-the-other-components)). Until the
-components are integrated, it can also read a PDF or Word paper directly.
-
-## 2. Novelty
-
-**Contextual placement of figures and tables.** In a PDF, figures float and
-often land far from the text that discusses them, sometimes before it. The
-engine moves each figure, table and algorithm to just after the paragraph that
-**first mentions** it (IEEE rule FIG-05). If nothing mentions it, it uses
-**TF-IDF cosine similarity** between the caption and the paragraphs, and if
-there is still no good match it leaves the visual where it was rather than
-guess. The improvement is measured (distance to first mention, before vs.
-after).
-
-Also distinctive:
-
-- A **hard-coded IEEE rulebook** of 99 rules, each with its official source,
-  that the whole engine reads from.
-- **Template-constrained, verified AI:** Gemini is optional, and every number
-  or citation it writes is checked against the original paper.
-- **Explainable output:** every applied rule leaves a "receipt", which powers
-  the highlighted rubric review and the Word file with margin comments.
-
-## 3. Results so far
-
-Rules-only mode (no Gemini), current version:
-
-| Input | IEEE compliance before | after | Figures/tables after first mention |
-|---|---|---|---|
-| `sample_paper.pdf` (deliberately messy, 3 pages) | 25.0% | **95.7%** | 0% → **100%** |
-| Real arXiv paper 2610.20597v1 (31 pages, ICLR style) | 37.6% | **98.5%** | 67% → **100%** (mean distance 5.33 → 0 paragraphs) |
-| `sample_verified_content.json` (team content package) | 28.6% | **95.7%** | 0% → **100%** |
-| `sample_draft.docx` (Word draft) | 0.0% | **83.3%** | no figures |
-
-On the arXiv paper: 53 references rewritten in IEEE style, 75 citations
-converted to `[n]`, and 19 of 20 figure/table areas found on the pages.
-
-## 4. Technology stack
-
-| Part | Technology | Used for |
-|---|---|---|
-| Language | Python 3 | the whole engine |
-| Reading PDFs | PyMuPDF | text with font, size and position; cutting out figures |
-| Reading/writing Word | python-docx | reading drafts; writing the IEEE `.docx` and margin comments |
-| AI (optional) | Google Gemini (`google-genai`) | reading messy references, abstract, index terms, polish |
-| Config | python-dotenv | loads the Gemini key from `.env` |
-| Contract | Pydantic | the input and output JSON models in `schema/` |
-| Rubric export | openpyxl | the filled rubric as an Excel file |
-| Web API | Starlette + uvicorn | `api/orchestration_server.py`, the bridge between the page and the engine |
-| Front end | React 18 + Vite | the bright white-and-blue web page |
-| Testing | pytest | 209 automated tests |
-| Version control | Git / GitHub | own feature branch |
-
-## 5. Folder structure
-
-The project follows the group's shared layout. Component 4's logic folder is
-`orchestration/`; the other members use `ingestion/`, `verification/` and
-`graph/`.
-
-```
-J26-IT-410/
-├── schema/
-│   ├── orchestration_schema_v1.py      THE CONTRACT: input + output JSON (Pydantic, additive-only)
-│   └── orchestration_sample_output.json   a real example of the output JSON
-├── orchestration/                      THE LOGIC (no web/API imports)
-│   ├── pipeline.py                     runs the 7 stages in order
-│   ├── stage1_ingest/                  1. Read the file
-│   ├── stage2_structure/               2. Rebuild the paper
-│   ├── stage3_mapping/                 3. Map to the IEEE skeleton
-│   ├── stage4_compose/                 4. Compose in IEEE style (Gemini, checked)
-│   ├── stage5_visuals/                 5. Place figures and tables (the novelty)
-│   ├── stage6_render/                  6. Write the Word document
-│   ├── stage7_score/                   7. Score IEEE compliance
-│   ├── rules/ieee_rules.py             THE IEEE RULEBOOK (99 rules)
-│   ├── rubric/                         rubric-based evaluation
-│   ├── contract.py                     a finished run -> the output contract
-│   └── models.py                       data passed between stages
-├── api/                                THE SERVICE (only calls the logic)
-│   ├── orchestration_server.py         web API for the React page
-│   └── web_helpers/                    results -> what the web page shows
-├── web/
-│   ├── orchestration/                  React web page (src/ = code, dist/ = built page)
-│   └── orchestration_streamlit/        the older dark Streamlit page
-├── tests/                              209 automated tests, against the logic
-├── data/
-│   ├── raw/                            inputs (sample papers, team content package)
-│   └── processed/<paper id>/           outputs, one folder per paper
-├── scripts/                            run from a script + diagnostics
-│   ├── run_orchestration.py            run the component without the server
-│   ├── make_orchestration_sample.py    build the messy sample paper
-│   ├── export_ieee_rules.py            rebuild docs/IEEE_RULES.md
-│   └── export_contract_sample.py       rebuild schema/orchestration_sample_output.json
-├── docs/
-│   └── IEEE_RULES.md                   every IEEE rule as a table
-├── requirements.txt · README.md · .gitignore · .env.example
+```text
+.
+├── api/               # FastAPI backend: models, routes and services
+├── data/              # Raw and processed datasets
+├── docs/              # Documentation and logs
+├── schema/            # Data schemas and sample outputs
+├── scripts/           # Utility and maintenance scripts
+├── tests/             # Test files
+├── web/               # React frontend source
+├── .gitignore         # Git ignore rules
+├── README.md          # Project documentation
+└── requirements.txt   # Root-level Python dependencies
 ```
 
-### The group's two rules
+## Getting Started
 
-1. **The logic folder imports nothing from `api/`.** `orchestration/` has no
-   web framework imports, so if the server is down the component still runs
-   from `scripts/run_orchestration.py`. Checked by
-   `tests/test_schema.py::test_logic_folder_never_imports_the_service`.
-2. **The schema is a separate file and additive-only.** Fields can be added
-   (with a default) but never removed or renamed. Checked by
-   `tests/test_schema.py::test_no_version_1_field_was_removed_or_renamed`.
+### Prerequisites
 
-## 6. The 7 stages
+- Python and pip
+- Node.js and npm
+- Git
 
-All stages run through one function, `run_pipeline()` in
-`orchestration/pipeline.py`, so the web page and the command line always do
-exactly the same thing.
+### 1. Clone the Repository
 
-| # | Stage (as on the web page) | Folder | What it does |
-|---|---|---|---|
-| 1 | Read the file | `stage1_ingest/` | Reads every line **with its font size, boldness and position**; handles two-column papers and LaTeX PDFs with missing spaces; also reads the team's JSON package |
-| 2 | Rebuild the paper | `stage2_structure/` | Labels each line (title, author, heading, caption, body, reference…) and rebuilds paragraphs, sections, the author block and the reference list |
-| 3 | Map to the IEEE skeleton | `stage3_mapping/` | Matches the author's headings to IEEE sections (Introduction, Related Work, Methodology…) with a confidence score and reason; reports missing sections |
-| 4 | Compose in IEEE style | `stage4_compose/` | IEEE references, `[n]` citations, wording rules ("Fig. 1", "Table II", no contractions), abstract and index terms; Gemini optional, always checked |
-| 5 | Place figures and tables | `stage5_visuals/` | Finds each figure on the page, places it after its first mention (**novelty**), and cuts it out of the PDF as an image |
-| 6 | Write the Word document | `stage6_render/` | Two-column IEEE `.docx`: Times New Roman, IEEE sizes and margins, IEEE author block, Roman-numbered headings, captions, references; plus a copy with rule comments |
-| 7 | Score IEEE compliance | `stage7_score/` | IEEE checks scored 0–100% on the paper before and after; the score is their average |
+Clone the repository from GitHub and select the hallucination-detection and citation-verification feature branch.
 
-## 7. Algorithms and models
+### 2. Backend Setup
 
-**Pretrained model:** Google Gemini (used through its API, not trained by us).
-It is used only in stage 4, it is optional, and every answer is checked.
-**No model was trained.** The IEEE rules are known and fixed, there is no
-labelled dataset of messy papers paired with IEEE versions, and rules give
-explainable, repeatable results.
+Open a terminal in the project folder:
 
-**Algorithms implemented for this component:**
-
-| Stage | Algorithm | File → function |
-|---|---|---|
-| 1 | Two-column reading order (band method) | `stage1_ingest/pdf_reader.py` → `_reading_order()` |
-| 1 | Rebuilding missing spaces from letter gaps | `stage1_ingest/pdf_reader.py` → `_rebuild_text()` |
-| 2 | Multi-pass rule-based line classifier | `stage2_structure/classifier.py` → `BlockClassifier` |
-| 2 | Paragraph rebuilding by gap detection | `stage2_structure/assembler.py` → `_group_into_paragraphs()` |
-| 2 | Author / affiliation separation and linking | `stage2_structure/assembler.py` → `parse_authors()`, `link_authors()` |
-| 3 | Weighted scoring (heading words + content clues + position) | `stage3_mapping/ieee_mapper.py` → `score_section()` |
-| 4 | Citation conversion and renumbering in reading order | `stage4_compose/citations.py` → `convert_citations()` |
-| 4 | Rule-based reference parser and IEEE formatter | `stage4_compose/references.py` → `parse_reference_rules()`, `format_ieee()` |
-| 4 | Grounding check against hallucination | `stage4_compose/grounding.py` |
-| 4 | N-gram key-phrase extraction for index terms | `stage4_compose/front_matter.py` → `extract_terms()` |
-| 5 | Figure region detection (grow from caption) | `stage5_visuals/regions.py` → `_find_region()` |
-| 5 | **Contextual placement + TF-IDF cosine similarity** | `stage5_visuals/contextual.py` → `place_visuals()`, `_TfIdf` |
-| 7 | Compliance scoring | `stage7_score/compliance.py` → `evaluate()` |
-
-All paths are under `orchestration/`.
-
-## 8. The IEEE rulebook
-
-Every IEEE rule the engine follows is **hard-coded in one file:
-`orchestration/rules/ieee_rules.py`** (supervisor's requirement).
-
-- **99 rules**: 78 applied automatically, 3 checked and reported, 18 left to
-  the author's judgement.
-- Each rule has an **ID** (e.g. `LAY-02`), the rule, its value, its
-  **official IEEE source**, the code file that applies it, and the check that
-  tests it.
-- All IEEE values (paper size, margins, fonts and sizes, labels, abstract
-  length, journal abbreviations, units, contractions, the section skeleton) are
-  defined there and nowhere else. Every stage reads from it, so changing an
-  IEEE rule is a one-line change.
-- Sources: IEEE conference template and author guidelines, IEEE Editorial
-  Style Manual, IEEE Reference Guide.
-
-A readable table of every rule is in [`docs/IEEE_RULES.md`](docs/IEEE_RULES.md).
-Regenerate it with `python scripts/export_ieee_rules.py`. The web page shows the same
-list in the **IEEE rulebook** tab.
-
-## 9. The IEEE rubric (guided review)
-
-Every change the engine makes leaves a **receipt**: the rule ID, the exact
-place, and the text before and after (`orchestration/rubric/evidence.py`).
-The web page turns these into a guided review, one rule at a time:
-
-1. **Left:** the rule and how the text changed (before → after), with buttons
-   to step through every place it was applied.
-2. **Right:** the finished manuscript with that place **highlighted**.
-3. The reviewer clicks **Yes** or **No** (keyboard: Y / N) and moves on.
-
-At the end: **IEEE rubric-based evaluation score = rules confirmed Yes ÷ rules
-that apply to this paper**, shown next to the engine's automatic compliance
-score. Downloads: the filled rubric (`.xlsx`) and the manuscript with every
-rule as a margin comment (`_IEEE_annotated.docx`).
-
-## 10. Integration with the other components
-
-The engine accepts two kinds of input:
-
-1. **A paper** (`.pdf` / `.docx`): the engine reads it itself. This stands in
-   for Member 1's ingestion until the components are integrated.
-2. **A verified content package** (`.json`) from the other agents. **This is
-   the hand-over format for the team.** It is defined as Pydantic models
-   (`VerifiedContentPackage`) in **`schema/orchestration_schema_v1.py`**, which is
-   the only file other members need to read. Only `title` and `sections` are
-   required:
-
-```json
-{
-  "schema": "ieee-composition/verified-content/v1",
-  "title": "Paper title",
-  "authors": ["K. M. Perera", "S. Fernando"],
-  "affiliations": ["University of Colombo, Sri Lanka"],
-  "abstract": "...",
-  "keywords": ["lung cancer", "deep learning"],
-  "sections": [
-    {"heading": "Background", "level": 1,
-     "content": [
-        {"type": "paragraph", "text": "...", "verified": true},
-        {"type": "figure", "number": 1, "caption": "System overview.", "image": "figures/fig1.png"},
-        {"type": "table",  "number": 1, "caption": "Detection results."},
-        {"type": "equation", "text": "L = a + b (1)"}
-     ]}
-  ],
-  "references": ["Sung, H., ... (2021). Global cancer statistics ...", "..."],
-  "verification": {"verified_by": "Member 2 - Ragas", "faithfulness": 0.94}
-}
-```
-
-Any item marked `"verified": false` by the grounding component is **left out**
-and reported, so the engine composes only approved content. A full example is
-in `data/raw/sample_verified_content.json`, and the reader is
-`orchestration/stage1_ingest/package_reader.py`.
-
-**Output contract.** After a run, `orchestration/contract.py` can describe the
-result as an `OrchestrationResult` (paper id, output files, compliance before
-and after, rubric and placement numbers). A real example is in
-`schema/orchestration_sample_output.json`; rebuild it with
-`python scripts/export_contract_sample.py`.
-
-**Next integration step:** convert Member 1's ingestion JSON
-(`schema/ingestion_schema_v1.py`, v1.4.0) into this package. That adapter
-will depend only on her schema, not her code.
-
-## 11. Setup (once)
-
-Needs **Python 3.10 or newer**. From the project folder (Windows PowerShell):
-
-```powershell
+```bash
+cd api
 python -m venv venv
+```
+
+Activate the virtual environment on Windows:
+
+```bash
 venv\Scripts\activate
+```
+
+On macOS/Linux:
+
+```bash
+source venv/bin/activate
+```
+
+Install dependencies and start:
+
+```bash
+pip install -r requirements.txt
+python main.py
+```
+
+### 3. Frontend Setup
+
+Open a separate terminal from the project root:
+
+```bash
+cd web
+npm install
+npm start
+```
+
+### Development URLs
+
+- Backend API: http://localhost:8000
+- Frontend: http://localhost:3000
+
+Actual ports may vary with configuration.
+
+## Development Notes
+
+- Work on the feature branch instead of main.
+- Use meaningful commit messages.
+- Do not commit venv/, __pycache__/, .env files or secrets.
+- Verify flagged claims against original academic sources.
+
+## Project Context
+
+This component is part of a larger AI Research Agent Pipeline that includes document ingestion, knowledge graph analysis, claim verification and IEEE manuscript generation.
+
+**Main responsibility:** Detect unsupported research claims and verify citations using original source evidence.
+=======
+# J26-IT-410 — Multimodal Ingestion Engine (Member 1)
+
+Layout-aware multimodal document ingestion engine — the foundational
+layer for the J26-IT-410 GraphRAG pipeline. Parses reference PDFs and
+produces the structured `IngestionResult` JSON that Members 2 (grounding
+verification), 3 (knowledge graph & GNN) and 4 (orchestration & IEEE
+output) all build against.
+
+**Branch:** `feature/m1-ingestion`
+**Owner:** Senadhira D.O.V (IT23311268)
+
+## What's here (Week 1)
+
+- `schema/ingestion_schema_v1.py` — **the locked contract.** Pydantic
+  models for `IngestionResult`, `Chunk`, `Artifact`, etc. Don't change
+  field names without telling the group.
+- `ingestion/baseline_extractor.py` — flat PyMuPDF extraction (no layout
+  awareness, fixed-size chunking). This is the "baseline" every later
+  metric in the proposal compares against.
+- `ingestion/rasterise.py` — **pipeline Box 2.** Renders each page to a
+  PNG. Boxes 3, 6 and 8 all work on these pixels, so the page is
+  rendered once here and reused. `PageImage.scale` is the one place the
+  points-to-pixels conversion is defined.
+- `ingestion/layout.py` — **pipeline Box 3.** Finds the blocks on each
+  page, classifies them (heading / body / caption / figure / table /
+  equation) and reconstructs reading order, so a two-column paper comes
+  out in the order a human reads it instead of interleaved across the
+  gutter. Figures, tables and equations absorb the text inside them, so
+  axis labels and table cells do not scatter into the prose — and a
+  figure is grown to its real extent first, since a chart's ticks and
+  axis titles are printed outside its plot frame. Charts and tables are
+  told apart by artwork: a cluster of straight lines is a frame or a set
+  of rules, a figure has a filled shape or a curve in it — and then by
+  their caption, which overrules the drawing, so a table pasted in as a
+  screenshot is still filed as a table. Pure geometry, font names and
+  the author's own labels — no model, no GPU.
+- `scripts/inspect_fonts.py` — diagnostic. Prints every block on a page
+  with the fonts it uses. The equation rules were built from its output
+  on a real paper rather than from a guess.
+- `api/overlay.py` — draws Box 3's regions on the page image, numbered in
+  reading order. The way to *see* that detection worked.
+- `api/main.py` — FastAPI service: upload a PDF, get back structured
+  JSON plus rendered page images.
+- `api/gallery.py` — contact-sheet view of every rendered page, for
+  showing Box 2's output in one screen at a progress review. A demo
+  surface only; Members 2/3/4 read the JSON.
+- `ingestion/sections.py` — **pipeline Box 4.** Reads the HEADING
+  regions, works out which section of the paper each one opens, and
+  tags every region with the section it sits in. The same sentence
+  means different things in Related Work and in Results, and Member 2
+  cannot tell them apart without this label. Keyword order decides a
+  heading that names two sections at once, so the order of
+  `SECTION_KEYWORDS` is pinned by tests.
+- `ingestion/chunking.py` — **pipeline Box 5.** Cuts the labelled
+  regions into the `Chunk` objects Members 2 and 3 retrieve from. The
+  cut falls at a section boundary always, and at a paragraph boundary
+  when a section runs longer than one chunk — never inside a sentence,
+  which is what the fixed-size baseline gets wrong.
+- `ingestion/artifacts.py` — **pipeline Box 6.** Cuts each figure,
+  table and equation out of the page image Box 2 rendered and writes it
+  as a file of its own, with the caption the author printed beside it.
+  Nothing here re-reads the PDF: the crop is the region's bbox times
+  `PageImage.scale`. The crop margin was measured rather than guessed —
+  ink runs 0.7 pt outside a bbox and the nearest caption sits 1.9 pt
+  away, so each edge is padded by 6 pt *or half the distance to
+  whatever is next to it*, whichever is smaller.
+- `api/compare.py` — **baseline against layout-aware, side by side.**
+  The same PDF through both paths, with the two numbers that carry the
+  claim: how many chunks have no section, and how many start mid-word.
+  Open `/compare/{paper_id}`.
+- `api/pipeline.py` — **every box's output on one page**, in pipeline
+  order, with the baseline comparison at the end. This is the view to
+  open at a progress review: six separate demo URLs mean the panel has
+  to map each screen onto the component diagram while the presenter
+  talks. Open `/pipeline/{paper_id}`.
+- `api/home.py` — the front door at `/`: drop a PDF in, or open one
+  already ingested. `/docs` is still the contract for Members 2/3/4 and
+  is linked from the footer.
+- `api/ui.py` — the palette and base styles the three HTML surfaces
+  share. No web fonts and no CDN: these pages are opened from localhost
+  on a laptop plugged into a projector. One theme, light. A projector's
+  lamp adds light to every pixel, so a dark background arrives grey and
+  the contrast the palette was measured for is gone.
+- `web/` — **the same walkthrough as a React client**, served at
+  `/app`. It reads `GET /paper/{id}/walkthrough`, which returns the
+  result and a freshly re-run baseline in one response. See
+  "Two front ends" below.
+- `scripts/check_corpus.py` — runs Box 3 over a folder of papers and
+  prints the pages that look wrong. Every threshold in `layout.py` was
+  measured on one or two real pages, which is the honest way to pick a
+  number but is not evidence that it holds across a corpus. This is how
+  that gets checked:
+
+  ```bash
+  python scripts/check_corpus.py data/raw
+  ```
+
+  It does not know the right answer. It looks for the shapes every bug
+  so far produced — short text scattered around a figure, a table and a
+  figure overlapping, a page with no text layer — and names the pages
+  worth opening in the `/layout` overlay. `tests/test_check_corpus.py`
+  reintroduces each of those bugs and asserts it still notices.
+- `scripts/generate_sample_pdf.py` — makes a synthetic test PDF so you
+  can run everything before a real paper corpus is collected.
+- `tests/` — pytest suite covering the schema, the baseline extractor,
+  and the API end to end.
+
+## Setup
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-(macOS / Linux: `source venv/bin/activate` instead of the second line.)
+## Run the tests
 
-Optional: add a Gemini key (see [section 15](#15-gemini-api-key-and-security)).
-Without one, the engine runs on rules only.
-
-## 12. How to run
-
-**Web page (recommended for demos)**, from the project folder:
-
-```powershell
-venv\Scripts\activate
-python api\orchestration_server.py
+```bash
+pytest -v
 ```
 
-The browser opens at <http://localhost:8000>. Upload a PDF or Word file, press
-**Compose IEEE manuscript**, watch the 7 stages, then see the score, the tabs,
-the rubric review and the downloads. Press **Ctrl + C** to stop.
+## Run the API locally
 
-- The built page (`web/orchestration/dist/`) is included, so **Node.js is not needed**
-  to run it.
-- To change the React code, install Node.js (LTS) once, then:
-  `cd web\orchestration` → `npm install` → `npm run build`.
-
-**From a script (no server needed):**
-
-```powershell
-python scripts\run_orchestration.py data\raw\sample_paper.pdf              # -> data\processed\sample_paper\
-python scripts\run_orchestration.py data\raw\sample_paper.pdf --paper a4   # A4 instead of US Letter
-python scripts\run_orchestration.py data\raw\sample_paper.pdf --offline    # rules only, no Gemini
-python scripts\run_orchestration.py data\raw\sample_paper.pdf --polish     # Gemini polishes wording (checked)
-python scripts\run_orchestration.py data\raw\sample_verified_content.json  # team content package
+```bash
+uvicorn api.main:app --reload --port 8000 \
+  --reload-dir api --reload-dir ingestion --reload-dir schema
 ```
 
-**Older Streamlit page** (still works): `cd web\orchestration_streamlit` then
-`streamlit run app.py`.
+On Windows, as one line:
 
-## 13. Outputs
+```
+python -m uvicorn api.main:app --reload --port 8000 --reload-dir api --reload-dir ingestion --reload-dir schema
+```
 
-Written to **`data/processed/<paper>/`** (one folder per paper id) for an input named `<paper>`:
+The `--reload-dir` flags are not optional. A bare `--reload` watches the
+whole repo including `data/processed/`, so every ingest writes page
+images into the watched tree and restarts the server mid-request.
 
-| File | What it is |
+Open **http://127.0.0.1:8000/** and drop a PDF on the page. It ingests
+and takes you straight to the pipeline view for that paper. That is the
+whole demo — one URL, one scroll.
+
+`http://127.0.0.1:8000/docs` is still there: the interactive Swagger UI,
+and the contract Members 2/3/4 write their clients against.
+
+The individual views, with a `paper_id` from
+`http://127.0.0.1:8000/papers`:
+
+- `http://127.0.0.1:8000/pipeline/{paper_id}` — **every box's output in
+  order on one page.** The view to open at a progress review.
+- `http://127.0.0.1:8000/compare/{paper_id}` — **baseline against
+  layout-aware**, the two runs side by side in full.
+- `http://127.0.0.1:8000/paper/{paper_id}/artifact/0` — one cropped
+  figure or table (Box 6), indexed in reading order.
+- `http://127.0.0.1:8000/gallery/{paper_id}` — every page at once.
+- `http://127.0.0.1:8000/paper/{paper_id}/page/0` — one page, full size.
+- `http://127.0.0.1:8000/paper/{paper_id}/page/0/layout` — **the same page
+  with Box 3's detected regions drawn on it**, numbered in reading order.
+  On a two-column paper the numbers should run down the left column
+  before crossing to the right.
+
+A `paper_id` derived from a filename with spaces must be percent-encoded
+in the URL (`Linked%20Lists`). The gallery does this for you.
+
+## Two front ends
+
+There are two walkthroughs and both work:
+
+| | |
 |---|---|
-| `<paper>_IEEE.docx` | **the IEEE manuscript** |
-| `<paper>_IEEE_annotated.docx` | the same manuscript with each IEEE rule as a margin comment |
-| `<paper>_compliance.json` | the compliance score, check by check |
-| `<paper>_rubric.json` | every rulebook rule: applies? where? |
-| `<paper>_ieee_paper.json` | the finished paper as data |
-| `<paper>_assets/` | figure, table and equation images |
+| `http://127.0.0.1:8000/pipeline/{paper_id}` | server-rendered, Python |
+| `http://127.0.0.1:8000/app/?paper={paper_id}` | React |
 
-From the web page you can also download the filled rubric as Excel.
+They show the same stages from the same data. Keeping both is
+deliberate. The server-rendered one has no build step and cannot fail
+at a presentation; the React one is what the group builds on from here.
+Neither is deleted until the React view has been presented once and
+survived it.
 
-## 14. Testing
+The React client is the only thing that uses
+`GET /paper/{id}/walkthrough`, which returns the stored result plus a
+freshly re-run baseline in one response. The baseline is re-run rather
+than stored for the same reason `/pipeline` and `/compare` re-run it —
+a stored copy would quietly flatter us as the baseline changed.
 
-```powershell
-pytest -q
+**The built client is committed**, in `api/static/app/`. That is what
+lets the demo machine serve `/app` with neither Node nor a network.
+Only rebuild it after changing something under `web/src/`:
+
+```bash
+cd web
+npm install        # once
+npm run build      # writes api/static/app/
 ```
 
-**209 tests, all passing.** They run in a few seconds and never call the real
-Gemini API (a fake stands in), so they are free and repeatable. They test the
-logic directly; only `test_server.py` and `test_app.py` touch the web pages.
+Commit the contents of `api/static/app/` along with the source change,
+or the deployed page and the source drift apart.
 
-| Test file | Covers |
-|---|---|
-| `test_ingest.py` | stage 1 |
-| `test_structure.py`, `test_real_layouts.py` | stage 2, including real-paper layouts |
-| `test_mapper.py` | stage 3 |
-| `test_compose.py` | stage 4 |
-| `test_visuals.py` | stages 5 and 7 |
-| `test_render.py` | stage 6 |
-| `test_rules.py` | the IEEE rulebook |
-| `test_authors.py` | the IEEE author block |
-| `test_rubric.py` | the rubric and highlights |
-| `test_server.py` | the web API |
-| `test_app.py` | the older Streamlit page |
-| `test_schema.py` | the contract (input and output), additive-only fields, and the no-`api/`-imports rule |
+To work on it with hot reload, run uvicorn on 8000 and Vite beside it.
+Vite proxies `/paper`, `/papers`, `/ingest` and `/health` to uvicorn, so
+both halves are the same origin and no CORS rule is needed:
 
-The engine was also run end to end on a messy sample PDF, a Word draft, the
-team JSON package and a real 31-page arXiv paper (see [results](#3-results-so-far)),
-and the full web flow was checked in a browser.
-
-## 15. Gemini API key and security
-
-Copy `.env.example` to a new file named `.env` in the project folder and put
-your key in it:
-
-```
-GEMINI_API_KEY=your_key_here
+```bash
+cd web && npm run dev     # http://127.0.0.1:5173/
 ```
 
-- Get a free key at <https://aistudio.google.com>.
-- **`.env` is listed in `.gitignore` and must never be committed.** Never
-  paste a key into code, chats or documents.
-- Without a key the engine still works (rules only).
-- Gemini answers are cached in `data/cache/`, so re-running a paper costs no
-  extra requests.
+The 60-odd tests that assert on rendered HTML cover the Python pages
+and are untouched by any of this. `tests/test_api.py` covers the
+walkthrough endpoint and the `/app` mount.
 
-## 16. Progress and next steps (PP2)
+## Generate a test PDF and ingest it manually
 
-**Done**
+```bash
+python scripts/generate_sample_pdf.py data/raw/sample_paper.pdf
 
-- [x] Stage 1: read PDF, Word and the team JSON package (single and two-column)
-- [x] Stage 2: line classification and paper reconstruction
-- [x] Stage 3: IEEE section mapping with confidence and reasons
-- [x] Stage 4: IEEE references, citations, wording rules, abstract, index terms (Gemini optional, verified)
-- [x] Stage 5: figure detection, contextual placement (novelty), image export
-- [x] Stage 6: two-column IEEE Word document with IEEE author block
-- [x] Stage 7: IEEE compliance score, before vs. after
-- [x] IEEE rulebook: 99 rules in one file, read by the whole engine
-- [x] IEEE rubric: guided rule-by-rule review with highlights, Excel and annotated Word
-- [x] Bright React front end (white and blue), served by `api/orchestration_server.py`
-- [x] Group layout: `schema/` contract (Pydantic), `orchestration/` logic, `api/` service, `data/raw` and `data/processed/<paper id>`
-- [x] 209 automated tests, including the contract and the group's two structure rules
+curl -X POST http://127.0.0.1:8000/ingest \
+  -F "file=@data/raw/sample_paper.pdf"
+```
 
-**Next (PP2)**
+## Regenerate the sample schema output
 
-- [ ] Adapter from Member 1's ingestion JSON (`ingestion_schema_v1.py`) to the content package
-- [ ] Integrate with the other three components through the JSON contracts
-- [ ] Test on a larger set of real papers with different layouts
-- [ ] User evaluation with students and researchers (time saved, ease of use)
-- [ ] Expert review of output using the IEEE rubric
-- [ ] Better handling of complex tables, equations and multi-part figures
-- [ ] Final report, user guide and documentation
+```bash
+python schema/ingestion_schema_v1.py
+# writes schema/sample_output.json
+```
 
-## 17. More documentation
+## Pipeline status
 
-- [`docs/IEEE_RULES.md`](docs/IEEE_RULES.md): all 99 IEEE rules with their
-  sources.
-- Each stage folder starts with a short explanation in its `__init__.py`.
+The eight boxes from the component diagram in the proposal:
+
+| # | Stage | State |
+|---|-------|-------|
+| 1 | PDF input | ✅ `POST /ingest` |
+| 2 | Page rasterisation | ✅ `ingestion/rasterise.py` |
+| 3 | Layout region detection | ✅ `ingestion/layout.py` |
+| 4 | Section identification | ✅ `ingestion/sections.py` |
+| 5 | Section-aware chunking | ✅ `ingestion/chunking.py` |
+| 6 | Artifact extraction | ✅ `ingestion/artifacts.py` |
+| 7 | Artifact binding | ✅ `ingestion/linking.py` |
+| 8 | Visual embeddings | ⬜ planned for PP2 — needs a GPU |
+
+Boxes 1–7 run end to end and are the state shown at **Progress
+Presentation 1 (22–27 Oct 2026)**.
+
+Box 7 fills `Artifact.linked_chunk_ids` and `Chunk.artifact_ids`, which
+Box 6 deliberately leaves empty: cutting the crop and its caption is one
+job, deciding which passages discuss it is another. It matches on the
+label the author printed — a caption reading "Figure 1: Overview." and a
+sentence reading "as shown in Figure 1" name the same thing — so the
+link is the paper's own cross-reference rather than a guess about which
+chunk sits nearest. A figure the text never names comes back with no
+chunks, because an empty list is a true answer and a nearest-chunk guess
+would reach Member 2 looking like evidence.
+
+Box 8 is not started. It puts each page image through a ColVision
+late-interaction model (ColPali, or the 256M ColSmol variant) so a query
+can retrieve a page by what it looks like, not only by its text.
+Embedding is a one-off cost at ingest time and wants a GPU; retrieval
+afterwards does not. Nothing in boxes 1–7 depends on it.
+>>>>>>> origin/main
 
 ---
 
-_Senarath S.P.J.H · IT21245442 · J26-IT-410_
+## Member 4 — IEEE Manuscript Composition Engine (orchestration)
+
+Senarath S.P.J.H · IT21245442
+
+Turns the verified content (or a PDF / Word paper) into a two-column IEEE
+manuscript, with an IEEE compliance score before and after and a rule-by-rule
+rubric review.
+
+| Folder | What it is |
+|---|---|
+| `schema/orchestration_schema_v1.py` | the contract: input and output JSON (Pydantic, v1.0.0, additive-only) |
+| `orchestration/` | the logic: 7 stages, IEEE rulebook, rubric (imports nothing from `api/`) |
+| `api/orchestration_server.py` | the service for its web page |
+| `web/orchestration/` | its React page (built page in `dist/`) |
+| `scripts/run_orchestration.py` | runs the component without the server |
+
+```powershell
+python api\orchestration_server.py                                 # web page on http://localhost:8000
+python scripts\run_orchestration.py data\raw\sample_paper.pdf       # from a script
+pytest -q tests/test_orchestration_schema.py                        # its contract tests
+```
+
+Full details: [`orchestration/README.md`](orchestration/README.md).
+

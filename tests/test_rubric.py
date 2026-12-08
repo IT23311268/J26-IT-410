@@ -130,7 +130,7 @@ def test_annotated_word_file_has_the_rules_in_the_margin(result):
 
 def test_preview_highlights_the_exact_place(result):
     from api.web_helpers.preview import build_preview
-    from rubric_tab import highlights_for
+    from api.web_helpers.highlights import highlights_for
     items = by_id(result)
     page = build_preview(result.paper, highlights_for(items["FIG-02"], 0))
     assert '<mark class="hl hl-cur" id="hl-current">Fig. 1.</mark>' in page
