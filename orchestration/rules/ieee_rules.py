@@ -2,7 +2,7 @@
 ieee_rules.py - THE IEEE RULEBOOK. Every IEEE rule the engine follows, in one place.
 
 Each rule has:
-    id       a short code you can quote, e.g. "LAY-02"
+    id       a short code, e.g. "LAY-02"
     group    what it is about (page layout, headings, references...)
     rule     the rule in plain English
     value    the exact value, when the rule has one (0.75 in, 24 pt, ...)

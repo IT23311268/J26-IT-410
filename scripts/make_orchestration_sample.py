@@ -1,8 +1,7 @@
 """
-make_sample_paper.py - builds a deliberately messy test paper.
+make_orchestration_sample.py - builds a deliberately messy test paper.
 
-You need something to feed the engine before you have a real paper handy, and
-you need it to be messy in the exact ways the engine is supposed to fix:
+The test paper is messy in the exact ways the engine is supposed to fix:
 
   * headings named by the author's whim ("Background", "Our Approach",
     "Final Remarks") instead of IEEE's names

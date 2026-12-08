@@ -153,7 +153,7 @@ def score_track(before: Optional[float], after: float) -> str:
 
 
 def headline_facts(r) -> str:
-    """Three sentences under the score: what the panel will ask about."""
+    """Three sentences under the score: the headline results."""
     paper = r.paper
     summary = paper.placement_summary or {}
     b, a = summary.get("before", {}), summary.get("after", {})

@@ -17,7 +17,7 @@ later rule can never overwrite an earlier, more confident decision.
 
 Why rules and not an AI model?
   * they are fast, free and work offline
-  * every decision can be explained - you can point at the exact rule
+  * every decision can be explained - each one traces back to an exact rule
   * they give the same answer every time, which makes testing possible
 The LLM arrives in Step 5, where it is actually needed: rewriting text.
 """

@@ -1,7 +1,7 @@
 """
 citations.py - turn author-year citations into IEEE numbers, and renumber.
 
-Most papers you will feed in cite like this (author-year style):
+Most input papers cite like this (author-year style):
     "...more than 300 slices (Sung et al., 2021)."
     "Setio et al. (2016) proposed a multi view network..."
     "(Zheng et al., 2024; Deng et al., 2023)"

@@ -31,8 +31,8 @@ The slot with the highest score wins. If no slot scores high enough, the
 section is kept under its own name rather than forced into the wrong box -
 a wrong guess is worse than an honest "I don't know".
 
-Every decision stores a plain-English reason, so you can explain any mapping
-in your viva by pointing at exactly what the engine saw.
+Every decision stores a plain-English reason, so any mapping can be traced
+back to exactly what the engine saw.
 """
 
 from __future__ import annotations
@@ -194,7 +194,7 @@ def score_section(heading: str, text: str, is_first: bool, is_last: bool,
     """Score one section against every IEEE slot.
 
     Returns {slot: (score, [reasons])}. Kept as a separate function so the
-    tests - and you - can call it on any heading to see the reasoning.
+    tests can call it on any heading to check the reasoning.
     """
     norm = _normalise_heading(heading)
     lowered = text.lower()

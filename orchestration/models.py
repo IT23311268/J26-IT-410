@@ -1,10 +1,9 @@
 """
 models.py - the shared data shapes used by every stage of the pipeline.
 
-Think of this file as the "vocabulary" of the project. Stage 1 produces these
-objects, stage 2 fills in their labels, stage 5 reads them to build the Word
-file. Because every stage speaks the same vocabulary, you can rewrite any one
-stage without touching the others.
+Stage 1 produces these objects, stage 2 fills in their labels and the later
+stages read them to build the Word file. Because every stage shares these
+types, any one stage can be changed without touching the others.
 """
 
 from __future__ import annotations
@@ -213,8 +212,8 @@ class StructuredPaper:
     sections: List[Section] = field(default_factory=list)
     references: List[str] = field(default_factory=list)
 
-    # How many lines got each label - useful for checking the classifier
-    # and for the "before" half of your evaluation.
+    # How many lines got each label - used to check the classifier
+    # and for the "before" half of the evaluation.
     label_counts: dict = field(default_factory=dict)
 
     # Filled in by stage 3: IEEE sections this paper does not have.

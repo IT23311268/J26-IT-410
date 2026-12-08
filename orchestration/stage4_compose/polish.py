@@ -11,7 +11,7 @@ a paragraph, but a rewrite is only accepted if it keeps:
     * a similar length (60%-130%)          (nothing dropped, nothing padded)
 
 Anything that fails is thrown away and the author's original paragraph is
-kept. The report gives the counts, so you can quote an acceptance rate.
+kept. The report gives the counts, so an acceptance rate can be measured.
 
 It is OFF by default because it costs one Gemini request per section, and
 the free tier allows only a limited number of requests per minute.

@@ -130,7 +130,7 @@ J26-IT-410/
 │   ├── orchestration_schema_v1.py      THE CONTRACT: input + output JSON (Pydantic, additive-only)
 │   └── orchestration_sample_output.json   a real example of the output JSON
 ├── orchestration/                      THE LOGIC (no web/API imports)
-│   ├── pipeline.py                     runs the 7 stages in order (start reading here)
+│   ├── pipeline.py                     runs the 7 stages in order
 │   ├── stage1_ingest/                  1. Read the file
 │   ├── stage2_structure/               2. Rebuild the paper
 │   ├── stage3_mapping/                 3. Map to the IEEE skeleton
@@ -158,7 +158,6 @@ J26-IT-410/
 │   ├── export_ieee_rules.py            rebuild docs/IEEE_RULES.md
 │   └── export_contract_sample.py       rebuild schema/orchestration_sample_output.json
 ├── docs/
-│   ├── CODE_GUIDE.md                   where to find each part of the code
 │   └── IEEE_RULES.md                   every IEEE rule as a table
 ├── requirements.txt · README.md · .gitignore · .env.example
 ```
@@ -215,7 +214,7 @@ explainable, repeatable results.
 | 5 | **Contextual placement + TF-IDF cosine similarity** | `stage5_visuals/contextual.py` → `place_visuals()`, `_TfIdf` |
 | 7 | Compliance scoring | `stage7_score/compliance.py` → `evaluate()` |
 
-All paths are under `orchestration/`. See `docs/CODE_GUIDE.md` for more detail.
+All paths are under `orchestration/`.
 
 ## 8. The IEEE rulebook
 
@@ -438,8 +437,6 @@ GEMINI_API_KEY=your_key_here
 
 ## 17. More documentation
 
-- [`docs/CODE_GUIDE.md`](docs/CODE_GUIDE.md): which file and function does what, stage
-  by stage, including likely questions and where to look.
 - [`docs/IEEE_RULES.md`](docs/IEEE_RULES.md): all 99 IEEE rules with their
   sources.
 - Each stage folder starts with a short explanation in its `__init__.py`.
