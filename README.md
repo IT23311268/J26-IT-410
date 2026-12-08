@@ -364,3 +364,30 @@ can retrieve a page by what it looks like, not only by its text.
 Embedding is a one-off cost at ingest time and wants a GPU; retrieval
 afterwards does not. Nothing in boxes 1–7 depends on it.
 >>>>>>> origin/main
+
+---
+
+## Member 4 — IEEE Manuscript Composition Engine (orchestration)
+
+Senarath S.P.J.H · IT21245442
+
+Turns the verified content (or a PDF / Word paper) into a two-column IEEE
+manuscript, with an IEEE compliance score before and after and a rule-by-rule
+rubric review.
+
+| Folder | What it is |
+|---|---|
+| `schema/orchestration_schema_v1.py` | the contract: input and output JSON (Pydantic, v1.0.0, additive-only) |
+| `orchestration/` | the logic: 7 stages, IEEE rulebook, rubric (imports nothing from `api/`) |
+| `api/orchestration_server.py` | the service for its web page |
+| `web/orchestration/` | its React page (built page in `dist/`) |
+| `scripts/run_orchestration.py` | runs the component without the server |
+
+```powershell
+python api\orchestration_server.py                                 # web page on http://localhost:8000
+python scripts\run_orchestration.py data\raw\sample_paper.pdf       # from a script
+pytest -q tests/test_orchestration_schema.py                        # its contract tests
+```
+
+Full details: [`orchestration/README.md`](orchestration/README.md).
+

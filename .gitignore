@@ -1,6 +1,5 @@
 # Python
 __pycache__/
-<<<<<<< HEAD
 *.py[cod]
 *$py.class
 *.egg-info/
@@ -43,7 +42,6 @@ api/uploads/*.pdf
 * - Copy*/
 *.bak
 *.tmp
-=======
 *.pyc
 .pytest_cache/
 *.egg-info/
@@ -75,4 +73,8 @@ npm-debug.log*
 .DS_Store
 .vscode/
 .idea/
->>>>>>> origin/main
+
+# Member 4 (orchestration)
+data/cache/
+data/raw/uploads/
+web/orchestration/node_modules/

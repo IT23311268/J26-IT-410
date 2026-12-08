@@ -1,4 +1,4 @@
-# J26-IT-410 — shared requirements (Member 1 + Member 2)
+# J26-IT-410 — shared requirements (Member 1 + Member 2 + Member 4)
 # Merged 2026-12-02. Install: pip install -r requirements.txt
 
 # --- Shared web layer -------------------------------------------------------
@@ -21,6 +21,14 @@ faiss-cpu
 transformers>=4.36.0
 torch
 numpy>=1.24.0
+
+# --- Member 4: orchestration (IEEE manuscript composition) -------------------
+# (pymupdf, pydantic, uvicorn and pytest are listed above; starlette comes with fastapi)
+python-docx>=1.2.0      # reads drafts and writes the IEEE .docx (1.2 adds margin comments)
+google-genai>=1.0.0     # optional Gemini calls in stage 4
+python-dotenv>=1.0.0    # loads GEMINI_API_KEY from .env
+openpyxl>=3.1.0         # the filled IEEE rubric as an Excel file
+streamlit>=1.38.0       # the older page in web/orchestration_streamlit/
 
 # --- Testing ----------------------------------------------------------------
 # These three are not optional. Member 2's version of this file dropped them,
