@@ -1,48 +1,50 @@
-J26-IT-410 — per-consumer views
+J26-IT-410 — requirements fix + cleanup
 11 December 2026
 
-HOW TO APPLY
-------------
-Extract this zip straight into the repo root (the folder that holds
-api\, ingestion\, tests\, requirements.txt). The folders inside line up
-with the repo's own, so the four files land where they belong:
+1. THE FILE IN THIS ZIP
+-----------------------
+Extract into the repo root. It replaces one file:
 
-    ingestion\references.py        NEW
-    api\main.py                    REPLACES the existing one
-    tests\test_references.py       NEW
-    tests\test_views.py            NEW
+    requirements.txt
 
-Windows will ask to replace api\main.py. Say yes.
+The only change is one added line, `requests>=2.31`, with a comment saying
+why. Member 2's arXiv / Semantic Scholar lookups import it but nobody ever
+declared it, so on a clean machine /health came back:
 
-api\main.py is built from today's main branch and only adds to it:
-134 insertions, 0 deletions. Member 2's routers, the /verify-ui mount,
-the /static shim and CORS are all still in there, untouched.
+    {"verification": false,
+     "verification_error": "No module named 'requests'"}
 
-THEN
-----
+and every /api/... route was missing.
+
+
+2. FOUR FILES TO DELETE
+-----------------------
+A zip cannot delete anything, so these have to go by hand. Paste this one
+line in cmd, from the repo root:
+
+    del api\requirements.txt files.txt INSTALL.txt README_UI_UPDATE.txt
+
+  api\requirements.txt      Member 2's original file, left behind by the
+                            merge. It still pins uvicorn==0.24.0 and
+                            python-multipart==0.0.6 -- versions dropped
+                            on purpose -- and lists no pytest. Installing
+                            from it by mistake breaks the test suite. One
+                            requirements file, not two.
+
+  files.txt                 2.2 MB of paths, written during the debugging
+                            session that found the committed __pycache__.
+
+  INSTALL.txt               Superseded by README.md.
+  README_UI_UPDATE.txt      Superseded by README.md.
+
+
+3. THEN
+-------
+    pip install -r requirements.txt
     python -m pytest -q
 
-Expect 634 passed. Four will fail -- tests\test_compose.py, Member 4's,
-which needs a Gemini package that is not installed. Those fail on a clean
-checkout of main too; they are not from this change.
+Expect 638 passed.
 
-Then restart the server and open http://localhost:8000/docs -- the four
-new endpoints are at the bottom of the /paper section.
+Commit message:
 
-WHAT THIS ADDS
---------------
-    GET /paper/{id}/references          Member 2 -- one entry per reference
-    GET /paper/{id}/literature          Member 2 -- the related-work section
-    GET /paper/{id}/chunks?section=...  Member 3 -- chunks, filtered
-    GET /paper/{id}/artifacts           Member 4 -- figures/tables + image URLs
-
-Nothing new is stored. Each endpoint reads the one record in
-data\processed\ and returns a slice of it, so a re-ingest updates all four
-at once and none of them can go stale.
-
-The work is in ingestion\references.py: turning the reference list from
-running text into one string per reference. The marker test is explained
-at the top of that file -- the short version is that a real list numbers
-its entries 1, 2, 3 ... N in order, and a "[12]" quoted inside an entry
-does not continue that sequence, so only the longest ascending run of
-markers is treated as the list.
+    declare requests, drop the stale api/requirements.txt and leftover notes
