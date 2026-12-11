@@ -1,0 +1,16 @@
+{
+  // Hides folders you never need to open, so the Explorer shows only your code.
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "web/orchestration/node_modules": true,
+    "venv": true
+  },
+  "search.exclude": {
+    "web/orchestration/dist": true,
+    "data/processed": true
+  },
+  "python.testing.pytestEnabled": true,
+  "python.testing.pytestArgs": ["tests"],
+  "python.defaultInterpreterPath": "${workspaceFolder}/venv/Scripts/python.exe"
+}

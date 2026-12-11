@@ -1,0 +1,330 @@
+{
+  "schema_version": "1.0.0",
+  "component": "orchestration",
+  "paper_id": "sample_paper",
+  "input_file": "sample_paper.pdf",
+  "input_kind": "pdf",
+  "title": "Automated Detection of Pulmonary Nodules in Chest CT Images Using Convolutional Neural Networks",
+  "authors": [
+    "K. M. Perera",
+    "S. Fernando",
+    "A. Jayasuriya"
+  ],
+  "outputs": {
+    "ieee_docx": "sample_paper_IEEE.docx",
+    "annotated_docx": "sample_paper_IEEE_annotated.docx",
+    "compliance_json": "sample_paper_compliance.json",
+    "rubric_json": "sample_paper_rubric.json",
+    "paper_json": "sample_paper_ieee_paper.json",
+    "assets_dir": "sample_paper_assets"
+  },
+  "compliance": {
+    "before": 25.0,
+    "after": 95.7,
+    "checks": [
+      {
+        "key": "page_size",
+        "name": "US Letter page (8.5 x 11 in)",
+        "group": "Layout",
+        "before": 0.0,
+        "after": 1.0,
+        "rules": [
+          "LAY-01"
+        ],
+        "scored": true
+      },
+      {
+        "key": "margins",
+        "name": "IEEE margins (0.75 / 1 / 0.625 in)",
+        "group": "Layout",
+        "before": 0.5,
+        "after": 1.0,
+        "rules": [
+          "LAY-02"
+        ],
+        "scored": true
+      },
+      {
+        "key": "columns",
+        "name": "Two-column body",
+        "group": "Layout",
+        "before": 0.0,
+        "after": 1.0,
+        "rules": [
+          "LAY-03",
+          "LAY-04"
+        ],
+        "scored": true
+      },
+      {
+        "key": "font",
+        "name": "Times New Roman",
+        "group": "Layout",
+        "before": 1.0,
+        "after": 1.0,
+        "rules": [
+          "TYP-01"
+        ],
+        "scored": true
+      },
+      {
+        "key": "body_size",
+        "name": "10 pt body text",
+        "group": "Layout",
+        "before": 0.0,
+        "after": 1.0,
+        "rules": [
+          "TYP-05"
+        ],
+        "scored": true
+      },
+      {
+        "key": "title_size",
+        "name": "24 pt title",
+        "group": "Layout",
+        "before": 0.0,
+        "after": 1.0,
+        "rules": [
+          "TYP-02"
+        ],
+        "scored": true
+      },
+      {
+        "key": "title_case",
+        "name": "Title in title case",
+        "group": "Front matter",
+        "before": 1.0,
+        "after": 1.0,
+        "rules": [
+          "TTL-01",
+          "TTL-02"
+        ],
+        "scored": true
+      },
+      {
+        "key": "author_block",
+        "name": "Authors listed separately with affiliations",
+        "group": "Front matter",
+        "before": null,
+        "after": 1.0,
+        "rules": [
+          "TTL-06",
+          "TTL-07"
+        ],
+        "scored": true
+      },
+      {
+        "key": "abstract_label",
+        "name": "'Abstract—' label",
+        "group": "Front matter",
+        "before": 0.0,
+        "after": 1.0,
+        "rules": [
+          "ABS-01"
+        ],
+        "scored": true
+      },
+      {
+        "key": "abstract_length",
+        "name": "Abstract 150-250 words",
+        "group": "Front matter",
+        "before": 0.0,
+        "after": 0.0,
+        "rules": [
+          "ABS-03"
+        ],
+        "scored": true
+      },
+      {
+        "key": "abstract_clean",
+        "name": "No citations in the abstract",
+        "group": "Front matter",
+        "before": 1.0,
+        "after": 1.0,
+        "rules": [
+          "ABS-04"
+        ],
+        "scored": true
+      },
+      {
+        "key": "index_terms",
+        "name": "'Index Terms—', alphabetical",
+        "group": "Front matter",
+        "before": 0.0,
+        "after": 1.0,
+        "rules": [
+          "ABS-06",
+          "ABS-07"
+        ],
+        "scored": true
+      },
+      {
+        "key": "heading_numbering",
+        "name": "Headings numbered I, II, III",
+        "group": "Structure",
+        "before": 0.0,
+        "after": 1.0,
+        "rules": [
+          "HDG-01"
+        ],
+        "scored": true
+      },
+      {
+        "key": "heading_names",
+        "name": "IEEE section names",
+        "group": "Structure",
+        "before": 0.0,
+        "after": 1.0,
+        "rules": [
+          "HDG-05"
+        ],
+        "scored": true
+      },
+      {
+        "key": "citation_style",
+        "name": "Numeric [n] citations",
+        "group": "Citations",
+        "before": 0.0,
+        "after": 1.0,
+        "rules": [
+          "CIT-01"
+        ],
+        "scored": true
+      },
+      {
+        "key": "reference_style",
+        "name": "IEEE reference format",
+        "group": "Citations",
+        "before": 0.0,
+        "after": 1.0,
+        "rules": [
+          "REF-02",
+          "REF-04"
+        ],
+        "scored": true
+      },
+      {
+        "key": "reference_order",
+        "name": "References in order of first citation",
+        "group": "Citations",
+        "before": 0.0,
+        "after": 1.0,
+        "rules": [
+          "CIT-02"
+        ],
+        "scored": true
+      },
+      {
+        "key": "venue_abbreviation",
+        "name": "Journal names abbreviated (Trans., J., Proc.)",
+        "group": "Citations",
+        "before": 0.0,
+        "after": 1.0,
+        "rules": [
+          "REF-06"
+        ],
+        "scored": true
+      },
+      {
+        "key": "caption_style",
+        "name": "'Fig. n.' / 'TABLE II' captions",
+        "group": "Visuals",
+        "before": 0.0,
+        "after": 1.0,
+        "rules": [
+          "FIG-01",
+          "FIG-02",
+          "FIG-11",
+          "FIG-12",
+          "TAB-01",
+          "TAB-02"
+        ],
+        "scored": true
+      },
+      {
+        "key": "visual_mentions",
+        "name": "'Fig. n' / 'Table II' in the text",
+        "group": "Visuals",
+        "before": 0.0,
+        "after": 1.0,
+        "rules": [
+          "FIG-03",
+          "FIG-04",
+          "TAB-04"
+        ],
+        "scored": true
+      },
+      {
+        "key": "visual_order",
+        "name": "Visuals first mentioned in number order",
+        "group": "Visuals",
+        "before": 1.0,
+        "after": 1.0,
+        "rules": [
+          "FIG-06"
+        ],
+        "scored": true
+      },
+      {
+        "key": "placement",
+        "name": "Visuals after their first mention",
+        "group": "Visuals",
+        "before": 0.0,
+        "after": 1.0,
+        "rules": [
+          "FIG-05"
+        ],
+        "scored": true
+      },
+      {
+        "key": "number_style",
+        "name": "Numbers and units (0.25, 10 mm, 2%)",
+        "group": "Writing",
+        "before": 1.0,
+        "after": 1.0,
+        "rules": [
+          "NUM-01",
+          "NUM-02",
+          "NUM-03",
+          "NUM-04"
+        ],
+        "scored": true
+      },
+      {
+        "key": "acronyms",
+        "name": "Acronyms defined at first use (advisory)",
+        "group": "Writing",
+        "before": 0.0,
+        "after": 0.0,
+        "rules": [
+          "STY-02"
+        ],
+        "scored": false
+      }
+    ]
+  },
+  "rubric": {
+    "rules_total": 99,
+    "rules_applicable": 90,
+    "engine_suggested_yes": 71,
+    "engine_score": 78.9,
+    "states": {
+      "applied": 47,
+      "met": 24,
+      "partly": 0,
+      "not_met": 2,
+      "review": 17,
+      "na": 9
+    }
+  },
+  "placement": {
+    "visuals": 2,
+    "moved": 2,
+    "after_first_mention_before": 0.0,
+    "after_first_mention_after": 100.0,
+    "mean_distance_before": 1.0,
+    "mean_distance_after": 0.0
+  },
+  "references": 4,
+  "warnings": []
+}

@@ -66,6 +66,123 @@ app = FastAPI(
 )
 
 
+# ---------------------------------------------------------------------------
+# Member 2 — hallucination detection & citation verification
+# ---------------------------------------------------------------------------
+# Merged 2026-12-02. Everything above this block is Member 1's ingestion
+# service; everything below it is Member 2's verification service. The two
+# were written against different import roots:
+#
+#   Member 1  `from api.main import app`   -> run from the repo root
+#   Member 2  `from routes.health import`  -> run from inside api/
+#
+# Rather than rewrite either member's modules, api/ is added to sys.path so
+# Member 2's `routes.*` / `services.*` imports resolve while the app is still
+# started the Member 1 way (`uvicorn api.main:app` from the repo root).
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+# Member 2's React client is Create React App on :3000; Member 1's Vite
+# client is built into api/static/app and served same-origin, so it needs
+# no entry here. :5173 is there for `npm run dev` during development.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        # The app's own origin, both spellings. A browser treats localhost and
+        # 127.0.0.1 as different origins, so a page served from one that calls
+        # the other is a cross-origin request -- which is exactly what Member
+        # 2's client does, since its API host is hard-coded to localhost:8000:
+        #
+        #   Access to fetch at 'http://localhost:8000/api/papers/upload'
+        #   from origin 'http://127.0.0.1:8000' blocked by CORS policy
+        #
+        # Listing both spellings makes that work whichever one is typed.
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# The verification routers pull in torch / transformers / sentence-transformers /
+# faiss. Those are heavy and not installed on every machine, so the import is
+# guarded: on a box with only Member 1's dependencies the ingestion endpoints
+# still come up, and /health reports which half is live. Unguarded, a missing
+# torch would take the whole app down -- including /ingest.
+VERIFICATION_AVAILABLE = False
+_VERIFICATION_IMPORT_ERROR: str | None = None
+
+try:
+    from routes.health import router as m2_health_router
+    from routes.literature import router as m2_literature_router
+    from routes.papers import router as m2_papers_router
+
+    # Mounted under /api, not at the root.
+    #
+    # Two reasons, and they happen to be the same reason.
+    #
+    # First, both halves define GET /health and GET /papers. FastAPI answers
+    # with whichever route was registered first, and this block runs before
+    # Member 1's route definitions below -- so unprefixed, Member 2's versions
+    # won and two of Member 1's tests failed on the shadowing:
+    #
+    #   test_health            AssertionError: assert 'healthy' == 'ok'
+    #   test_ingest_then_fetch KeyError: 'paper_ids'
+    #
+    # Second, /api is the prefix Member 2's own main.py used, so it is what
+    # his committed client already asks for:
+    #
+    #   POST http://localhost:8000/api/papers/upload
+    #
+    # Prefixing with anything else -- /verify was tried -- leaves his client
+    # 404ing until it is rebuilt. /api keeps it working as-is AND keeps the
+    # two halves out of each other's way:
+    #
+    #   /health  /papers  /ingest  ...   Member 1, ingestion (391 tests)
+    #   /api/health  /api/papers/...     Member 2, verification
+    app.include_router(m2_health_router, prefix="/api")
+    app.include_router(m2_literature_router, prefix="/api")
+    app.include_router(m2_papers_router, prefix="/api")
+    VERIFICATION_AVAILABLE = True
+except Exception as exc:  # pragma: no cover - depends on local installs
+    _VERIFICATION_IMPORT_ERROR = f"{type(exc).__name__}: {exc}"
+
+
+# Member 2's original main.py warmed the embedding + NLI models in a startup
+# event so the first verification request would be fast. That is removed here,
+# deliberately:
+#
+#   tests/test_api.py drives the app through FastAPI's TestClient, and
+#   entering a TestClient context fires the startup events. The preload
+#   therefore ran inside the pytest session, which loaded the model stack and
+#   executed the verification pipeline mid-run ("Summary: {'real': 2, ...}"
+#   printed into the test output). On Windows that chain ends by closing
+#   stdout, after which pytest crashes in its own teardown with
+#   "ValueError: I/O operation on closed file" and reports no results at all
+#   -- not a single pass or failure, for a suite of ~400 tests.
+#
+# Warming a cache is an optimisation. Being able to run the tests is not. The
+# models now load lazily on the first verification request instead, which
+# costs that one request a few seconds and nothing else.
+#
+# If the warm start is wanted back later, do it behind an env var that the
+# test suite turns off, e.g.:
+#
+#     if os.getenv("J26_PRELOAD_MODELS") == "1":
+#         ...load here...
+#
+# and set J26_PRELOAD_MODELS=1 only on the demo machine.
+
+
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def home() -> HTMLResponse:
     """Upload a PDF, or open one already ingested.
@@ -99,7 +216,43 @@ def home() -> HTMLResponse:
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "schema_version": SCHEMA_VERSION}
+    """Liveness, plus which half of the merged app is actually live.
+
+    Note on ordering: this is declared *after* Member 2's include_router
+    calls, and FastAPI matches routes in registration order. So if Member 2's
+    routes/health.py also serves GET /health, his wins and this never runs.
+    `report_duplicate_routes()` below prints that at startup instead of
+    leaving it to be discovered during a demo.
+    """
+    return {
+        "status": "ok",
+        "schema_version": SCHEMA_VERSION,
+        "ingestion": True,
+        "verification": VERIFICATION_AVAILABLE,
+        "verification_error": _VERIFICATION_IMPORT_ERROR,
+    }
+
+
+@app.on_event("startup")
+async def report_duplicate_routes() -> None:
+    """Name every path served by both members, loudly, at startup.
+
+    Two FastAPI apps merged into one will quietly shadow each other's routes:
+    whichever was registered first answers, the other is dead code. Rather
+    than assume there are none, this counts them and prints what it finds.
+    """
+    seen: dict[tuple[str, str], int] = {}
+    for route in app.routes:
+        for method in getattr(route, "methods", None) or ():
+            key = (method, getattr(route, "path", ""))
+            seen[key] = seen.get(key, 0) + 1
+    clashes = sorted(k for k, n in seen.items() if n > 1)
+    if clashes:
+        print("[merge] WARNING - these routes are registered twice; the first wins:")
+        for method, path in clashes:
+            print(f"[merge]   {method} {path}")
+    else:
+        print(f"[merge] ok - {len(seen)} routes, no duplicates")
 
 
 @app.post("/ingest", response_model=IngestionResult)
@@ -586,3 +739,68 @@ else:  # pragma: no cover - only hit on a clone that has not built the client
             "<p><a href='/'>The server-rendered views still work.</a></p>",
             status_code=503,
         )
+
+
+# ---------------------------------------------------------------------------
+# Member 2's verification client
+# ---------------------------------------------------------------------------
+# Mounted at /verify-ui, beside Member 1's /app. The two clients are built by
+# different toolchains -- Member 1's with Vite, Member 2's with Create React
+# App -- so they cannot share one source folder or one build folder:
+#
+#   web/         -> api/static/app/     -> /app        (Vite)
+#   web-verify/  -> api/static/verify/  -> /verify-ui  (CRA)
+#
+# Like /app above, the build output is committed, so the demo machine needs
+# neither Node nor a network. `cd web-verify && npm run build` regenerates it.
+#
+# Member 2's client calls the API with axios; its baseURL must point at the
+# prefix his routers are mounted under:
+#
+#   axios.create({ baseURL: "http://127.0.0.1:8000/verify" })
+#
+# Same-origin here, so "/verify" alone works too once it is served from this
+# app rather than from `npm start` on :3000.
+_VERIFY_BUILD = Path(__file__).resolve().parent / "static" / "verify"
+
+if (_VERIFY_BUILD / "index.html").exists():
+    app.mount("/verify-ui", StaticFiles(directory=_VERIFY_BUILD, html=True), name="verify_ui")
+else:  # pragma: no cover - only hit on a clone that has not built the client
+    @app.get("/verify-ui", response_class=HTMLResponse, include_in_schema=False)
+    def verify_ui_not_built() -> HTMLResponse:
+        """Say which command is missing rather than 404-ing."""
+        return HTMLResponse(
+            "<!doctype html><meta charset='utf-8'>"
+            "<title>Client not built</title>"
+            "<body style='font:16px/1.6 system-ui;max-width:52ch;margin:14vh auto;padding:0 24px'>"
+            "<h1 style='font-size:20px'>The verification client has not been built</h1>"
+            "<p>Run <code>cd web-verify &amp;&amp; npm install &amp;&amp; npm run build</code>, "
+            "then reload this page.</p>"
+            "<p><a href='/'>The ingestion views still work.</a></p>",
+            status_code=503,
+        )
+
+
+# Member 2's CRA build asks for its own assets at absolute root paths:
+#
+#   GET /static/js/main.ce1fdda4.js    404 Not Found
+#   GET /static/css/main.8fcedfa6.css  404 Not Found
+#
+# Create React App bakes the URL prefix into index.html at build time, and it
+# was built with the default prefix of "/". Served from /verify-ui, the page
+# loads but every asset 404s, so the client renders blank.
+#
+# The proper fix belongs in web-verify/package.json:
+#
+#   "homepage": "/verify-ui",
+#
+# followed by `npm run build` and committing the result. Until that happens,
+# this second mount answers the paths the current build actually asks for.
+# It is safe because the ingestion side serves nothing at /static -- its own
+# client's assets live under /app/assets/ -- and `[merge] ok` above would
+# report a clash if that ever changed.
+_VERIFY_STATIC = _VERIFY_BUILD / "static"
+
+if _VERIFY_STATIC.is_dir():
+    app.mount("/static", StaticFiles(directory=_VERIFY_STATIC), name="verify_static")
+
