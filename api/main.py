@@ -48,6 +48,7 @@ from ingestion.baseline_extractor import extract_baseline
 from ingestion.layout import extract_regions
 from ingestion.chunking import chunk_regions
 from ingestion.linking import link_artifacts
+from ingestion.references import join_reference_chunks, split_references
 from ingestion.sections import assign_sections, paper_title
 from ingestion.rasterise import DEFAULT_DPI, rasterise_pdf, resolve_image_path
 from schema.ingestion_schema_v1 import (
@@ -55,6 +56,7 @@ from schema.ingestion_schema_v1 import (
     ExtractionMethod,
     IngestionResult,
     PageImage,
+    SectionType,
 )
 
 app = FastAPI(
@@ -395,6 +397,138 @@ def get_walkthrough(paper_id: str) -> JSONResponse:
             "result": result.model_dump(mode="json"),
             "baseline": baseline.model_dump(mode="json") if baseline else None,
             "source_bytes": source_bytes,
+        }
+    )
+
+
+# ---------------------------------------------------------------------------
+# Per-consumer views
+# ---------------------------------------------------------------------------
+# /paper/{id} returns the whole IngestionResult, which for a long paper is
+# several megabytes. Members 2, 3 and 4 each need one slice of it, and were
+# each parsing the whole thing -- or, worse, re-extracting from the PDF and
+# throwing this component's section labels away.
+#
+# These are views, not copies. Nothing new is stored: each reads the one
+# record and returns part of it. A second store would have to be rewritten on
+# every re-ingest, and the first time someone forgot, Member 2 would be
+# verifying last week's references with no way to tell.
+
+
+@app.get("/paper/{paper_id}/references")
+def get_references(paper_id: str) -> JSONResponse:
+    """The reference list, one entry per reference. For Member 2.
+
+    He verifies references one at a time, so a block of running text is no
+    use to him: the split is the part he cannot do without our section
+    labels. `count` is 0, not an error, when the list could not be read --
+    see ingestion/references.py for when that happens and why empty is the
+    honest answer.
+    """
+    result = _load_or_404(paper_id)
+    texts = [c.text for c in result.chunks if c.section is SectionType.REFERENCES]
+    entries = split_references(join_reference_chunks(texts))
+    return JSONResponse(
+        content={
+            "paper_id": paper_id,
+            "title": result.paper.title,
+            "count": len(entries),
+            "source_chunks": len(texts),
+            "references": [
+                {"index": i + 1, "text": t} for i, t in enumerate(entries)
+            ],
+        }
+    )
+
+
+@app.get("/paper/{paper_id}/literature")
+def get_literature(paper_id: str) -> JSONResponse:
+    """The related-work section, in reading order. For Member 2.
+
+    Pages are given because he cites back to them; `section_title_raw` is
+    the paper's own heading before classification, which is what a reader
+    recognises -- "2 Background" rather than "related_work".
+    """
+    result = _load_or_404(paper_id)
+    chunks = [c for c in result.chunks if c.section is SectionType.RELATED_WORK]
+    chunks.sort(key=lambda c: c.order_index)
+    return JSONResponse(
+        content={
+            "paper_id": paper_id,
+            "title": result.paper.title,
+            "count": len(chunks),
+            "heading": chunks[0].section_title_raw if chunks else "",
+            "text": "\n\n".join(c.text for c in chunks),
+            "chunks": [
+                {
+                    "chunk_id": c.chunk_id,
+                    "text": c.text,
+                    "page_start": c.page_start,
+                    "page_end": c.page_end,
+                    "order_index": c.order_index,
+                }
+                for c in chunks
+            ],
+        }
+    )
+
+
+@app.get("/paper/{paper_id}/chunks")
+def get_chunks(
+    paper_id: str,
+    section: SectionType | None = Query(
+        None, description="Only chunks with this section label. Omit for all."
+    ),
+) -> JSONResponse:
+    """Chunks, optionally one section at a time. For Member 3.
+
+    He turns chunks into graph nodes and rarely wants the whole paper at
+    once. `sections` lists what this paper actually has, so a caller can
+    see which filters will return anything before asking.
+    """
+    result = _load_or_404(paper_id)
+    chunks = sorted(result.chunks, key=lambda c: c.order_index)
+    available = sorted({c.section.value for c in chunks})
+    if section is not None:
+        chunks = [c for c in chunks if c.section is section]
+    return JSONResponse(
+        content={
+            "paper_id": paper_id,
+            "section": section.value if section else None,
+            "sections": available,
+            "count": len(chunks),
+            "chunks": [c.model_dump(mode="json") for c in chunks],
+        }
+    )
+
+
+@app.get("/paper/{paper_id}/artifacts")
+def get_artifacts(paper_id: str) -> JSONResponse:
+    """Figures, tables and equations, with a URL for each image. For Member 4.
+
+    He places figures into an IEEE manuscript, so he needs three things:
+    what it is, what its caption says, and where the image is. `image_url`
+    is given as well as `image_path` because he is fetching over HTTP, not
+    reading our disk -- a relative path would be ours, not his.
+
+    `linked_chunk_ids` is Box 7's output: which chunks discuss this
+    artifact. That is what lets him place a figure near the text that
+    refers to it rather than at the end.
+    """
+    result = _load_or_404(paper_id)
+    artifacts = []
+    for i, a in enumerate(result.artifacts):
+        item = a.model_dump(mode="json")
+        item["image_url"] = (
+            f"/paper/{quote(paper_id)}/artifact/{i}" if a.image_path else None
+        )
+        artifacts.append(item)
+    return JSONResponse(
+        content={
+            "paper_id": paper_id,
+            "title": result.paper.title,
+            "count": len(artifacts),
+            "artifacts": artifacts,
         }
     )
 

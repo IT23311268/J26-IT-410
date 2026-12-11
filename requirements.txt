@@ -16,6 +16,15 @@ pymupdf>=1.24
 pillow>=10.0          # drawing the Box 3 layout overlay
 
 # --- Member 2: verification -------------------------------------------------
+# `requests` is imported by his arXiv / Semantic Scholar lookups but was never
+# declared -- it happened to be installed on his machine, so the gap only
+# showed on a clean one, as:
+#
+#   GET /health -> {"verification": false,
+#                   "verification_error": "No module named 'requests'"}
+#
+# which leaves every /api/... route unregistered and his client 404ing.
+requests>=2.31
 sentence-transformers
 faiss-cpu
 transformers>=4.36.0
