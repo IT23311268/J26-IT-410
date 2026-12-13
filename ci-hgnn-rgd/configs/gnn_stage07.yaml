@@ -1,0 +1,19 @@
+# Additive config; configs/gnn.yaml retains the foundation contract.
+includes: [gnn_training.yaml, gnn_evaluation.yaml, gnn_ablations.yaml]
+schema_version: stage07-v1
+graph_root: data/processed/stage06
+output_dir: artifacts/models/gnn
+export_dir: data/processed/stage07
+report_dir: artifacts/reports/stage07
+task: citation_link_prediction
+temporal_policy: EXPLORATORY_NO_TEMPORAL_CLAIM
+model: hgt
+hidden_dim: 64
+num_layers: 2
+num_heads: 4
+num_bases: 4
+dropout: 0.2
+decoder: bilinear
+intent_strategy: edge_features
+missing_features: type_token
+offline: true

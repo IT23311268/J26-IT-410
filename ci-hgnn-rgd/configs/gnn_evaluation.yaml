@@ -1,0 +1,8 @@
+primary_metric: average_precision
+train_fraction: 0.7
+dev_fraction: 0.15
+message_fraction: 0.5
+negative_ratio: 1
+negative_strategy: uniform
+ranking_ks: [1, 5, 10]
+bootstrap_samples: 0

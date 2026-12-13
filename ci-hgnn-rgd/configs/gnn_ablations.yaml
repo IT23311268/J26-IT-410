@@ -1,0 +1,3 @@
+ablation: full
+ablations: [full, no_intent, hard_intent, no_topics, no_authors, no_investigation, no_temporal, citation_only]
+comparison_models: [hgt, rgcn, graphsage]
