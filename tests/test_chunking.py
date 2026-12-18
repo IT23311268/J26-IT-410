@@ -22,7 +22,12 @@ from ingestion.chunking import (
 )
 from ingestion.layout import extract_regions
 from ingestion.sections import assign_sections
-from schema.ingestion_schema_v1 import RegionType, SectionType
+from schema.ingestion_schema_v1 import (
+    BoundingBox,
+    LayoutRegion,
+    RegionType,
+    SectionType,
+)
 
 
 def _pdf(path: Path, lines: list[tuple[str, bool]]) -> Path:
@@ -280,3 +285,126 @@ def test_a_paper_with_no_headings_still_chunks(tmp_path: Path):
     )
     assert len(chunks) == 1
     assert chunks[0].section == SectionType.TITLE
+
+
+# --- a chunk that is only a heading ----------------------------------------
+
+
+def _heading(text: str, section: SectionType, order: int) -> LayoutRegion:
+    return LayoutRegion(
+        region_id=f"r{order}",
+        paper_id="p",
+        bbox=BoundingBox(page=0, x0=60, y0=100 + order, x1=300, y1=112 + order),
+        region_type=RegionType.HEADING,
+        text=text,
+        section=section,
+        order_index=order,
+        column_index=0,
+    )
+
+
+def _body(text: str, section: SectionType, order: int) -> LayoutRegion:
+    return LayoutRegion(
+        region_id=f"r{order}",
+        paper_id="p",
+        bbox=BoundingBox(page=0, x0=60, y0=100 + order, x1=300, y1=180 + order),
+        region_type=RegionType.BODY,
+        text=text,
+        section=section,
+        order_index=order,
+        column_index=0,
+    )
+
+
+LONG = "Dense passage retrieval encodes the question and the passage. " * 4
+
+
+def test_two_headings_in_a_row_do_not_leave_one_stranded():
+    """"3. Method" then "3.1 Encoder" used to flush the first on its own.
+
+    A chunk holding nothing but a heading retrieves nothing, and it takes
+    the heading away from the paragraphs it introduces.
+    """
+    regions = [
+        _heading("3. Method", SectionType.METHOD, 0),
+        _heading("3.1 Encoder", SectionType.METHOD, 1),
+        _body(LONG, SectionType.METHOD, 2),
+    ]
+    chunks = chunk_regions(regions, "p")
+    assert len(chunks) == 1
+    assert chunks[0].text.startswith("3. Method")
+    assert "3.1 Encoder" in chunks[0].text
+    assert LONG.split(".")[0] in chunks[0].text
+
+
+def test_a_lone_heading_is_not_carried_into_another_section():
+    """Merging forward must not move one section's heading into another's.
+
+    "4. Results" followed by a chunk classified as method is left alone:
+    a stranded heading is a smaller problem than a chunk whose text and
+    section label disagree, which is the one guarantee this box makes.
+    """
+    regions = [
+        _heading("4. Results", SectionType.RESULTS, 0),
+        _heading("4.1 Experimental setup", SectionType.METHOD, 1),
+        _body(LONG, SectionType.METHOD, 2),
+    ]
+    chunks = chunk_regions(regions, "p")
+    assert [c.section for c in chunks] == [SectionType.RESULTS, SectionType.METHOD]
+    assert chunks[0].text.strip() == "4. Results"
+
+
+def test_a_heading_followed_by_its_own_text_was_never_broken():
+    """The ordinary case: one heading, then prose. Still one chunk."""
+    regions = [
+        _heading("3. Method", SectionType.METHOD, 0),
+        _body(LONG, SectionType.METHOD, 1),
+    ]
+    chunks = chunk_regions(regions, "p")
+    assert len(chunks) == 1
+    assert chunks[0].text.startswith("3. Method")
+
+
+def test_a_caption_after_a_lone_heading_is_left_standing():
+    """Captions are standalone by design; a heading must not absorb one."""
+    regions = [
+        _heading("3. Method", SectionType.METHOD, 0),
+        LayoutRegion(
+            region_id="c",
+            paper_id="p",
+            bbox=BoundingBox(page=0, x0=60, y0=200, x1=300, y1=214),
+            region_type=RegionType.CAPTION,
+            text="Figure 2: the encoder.",
+            section=SectionType.METHOD,
+            order_index=1,
+            column_index=0,
+        ),
+        _body(LONG, SectionType.METHOD, 2),
+    ]
+    chunks = chunk_regions(regions, "p")
+    assert any(c.text.startswith("Figure 2:") for c in chunks)
+
+
+def test_ids_and_order_stay_dense_after_a_forward_merge():
+    regions = [
+        _heading("3. Method", SectionType.METHOD, 0),
+        _heading("3.1 Encoder", SectionType.METHOD, 1),
+        _body(LONG, SectionType.METHOD, 2),
+        _heading("4. Discussion", SectionType.DISCUSSION, 3),
+        _body(LONG, SectionType.DISCUSSION, 4),
+    ]
+    chunks = chunk_regions(regions, "paper")
+    assert [c.order_index for c in chunks] == list(range(len(chunks)))
+    assert [c.chunk_id for c in chunks] == [
+        f"paper::chunk::{i}" for i in range(len(chunks))
+    ]
+
+
+def test_a_trailing_lone_heading_has_nothing_to_merge_into():
+    """A heading as the last region must not crash the forward pass."""
+    regions = [
+        _body(LONG, SectionType.METHOD, 0),
+        _heading("5. Conclusion", SectionType.CONCLUSION, 1),
+    ]
+    chunks = chunk_regions(regions, "p")
+    assert chunks[-1].text.strip() == "5. Conclusion"

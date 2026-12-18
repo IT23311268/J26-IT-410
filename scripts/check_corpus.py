@@ -28,7 +28,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from ingestion.layout import containment_ratio, extract_regions  # noqa: E402
+from ingestion.layout import (  # noqa: E402
+    MIN_GUTTER_RATIO,
+    containment_ratio,
+    extract_regions,
+)
 from schema.ingestion_schema_v1 import LayoutRegion, RegionType  # noqa: E402
 
 # A chart or a table that was not absorbed scatters into many very short
@@ -55,6 +59,19 @@ ARTIFACT_OVERLAP = 0.5
 # is correct and expected) or something merged that should not have.
 GIANT_REGION = 0.6
 
+# A page that reports one column while a wide vertical corridor runs down
+# it, crossed by no text, is a page whose gutter was missed. The columns
+# then interleave in the reading order and every chunk cut from that page
+# is shredded, silently -- which is how the DPR paper (arXiv:2004.04906)
+# went unnoticed on pages 2 and 3 until somebody opened the overlay.
+#
+# The corridor is measured from the region boxes, not from the coverage
+# profile the detector reads, so this is a second opinion rather than the
+# detector agreeing with itself. The width is MIN_GUTTER_RATIO, the same
+# bar find_gutters sets; measured corridors on pages that were being
+# missed came in at 0.105 and 0.113 of page width, well clear of it.
+TEXT_KINDS = (RegionType.BODY, RegionType.HEADING, RegionType.CAPTION)
+
 
 def _page_rect(regions: list[LayoutRegion]) -> tuple[float, float, float, float]:
     """The page's extent, inferred from the regions on it. Good enough
@@ -76,6 +93,30 @@ def _gap(a, b) -> float:
     dx = max(b.x0 - a.x1, a.x0 - b.x1, 0.0)
     dy = max(b.y0 - a.y1, a.y0 - b.y1, 0.0)
     return max(dx, dy)
+
+
+def widest_text_free_corridor(regions: list[LayoutRegion]) -> float:
+    """Widest interior vertical strip that no text region crosses.
+
+    Sweeps the text regions left to right keeping the furthest right edge
+    reached so far; a region starting beyond that reach opens a corridor.
+    Margins never show up, because the sweep starts at the leftmost text
+    and ends at the rightmost.
+    """
+    spans = sorted(
+        (r.bbox.x0, r.bbox.x1)
+        for r in regions
+        if r.region_type in TEXT_KINDS and r.text.strip()
+    )
+    if not spans:
+        return 0.0
+
+    widest, reach = 0.0, spans[0][1]
+    for x0, x1 in spans[1:]:
+        if x0 > reach:
+            widest = max(widest, x0 - reach)
+        reach = max(reach, x1)
+    return widest
 
 
 def check_page(page_no: int, regions: list[LayoutRegion]) -> list[str]:
@@ -119,6 +160,18 @@ def check_page(page_no: int, regions: list[LayoutRegion]) -> list[str]:
         else:
             continue
         break
+
+    columns = {r.column_index for r in regions if r.column_index is not None}
+    if len(columns) <= 1 and regions:
+        px0, _, px1, _ = _page_rect(regions)
+        page_width = max(px1 - px0, 1.0)
+        corridor = widest_text_free_corridor(regions)
+        if corridor / page_width >= MIN_GUTTER_RATIO:
+            problems.append(
+                f"one column reported, but a {corridor / page_width:.0%}-wide "
+                "corridor runs down the page with no text in it "
+                "(gutter missed; reading order will be interleaved)"
+            )
 
     if regions:
         px0, py0, px1, py1 = _page_rect(regions)

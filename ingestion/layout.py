@@ -517,7 +517,34 @@ def find_gutters(blocks: list[dict], page_width: float) -> list[tuple[float, flo
     coverage, the whole width reads as one run touching both edges, and
     that run is discarded as margin. No gutters, one column.
     """
-    rough = _low_coverage_runs(blocks, page_width, GUTTER_ROUGH_RATIO)
+    # Pass 1 asks one question: roughly, where are the columns of text? A
+    # figure or table spanning the page answers nothing about that, and
+    # x_coverage weights a block by its height, so one tall full-width
+    # artifact pours its whole height into the gutter bin and fills the
+    # notch that pass 1 is looking for. Measured on a two-column page with
+    # a full-width figure above it, gutter coverage as a fraction of peak:
+    #
+    #     no figure   0.000      pass 1 finds the gutter
+    #     120 pt      0.321      pass 1 finds the gutter
+    #     260 pt      0.589      pass 1 finds nothing  <- 0.50 crossed
+    #     400 pt      0.787      pass 1 finds nothing
+    #
+    # Past the threshold find_gutters returned [], the page read as one
+    # column, and the two columns interleaved in the reading order. That
+    # is the DPR paper (arXiv:2004.04906), pages 2 and 3.
+    #
+    # So only text votes in pass 1. Blocks with no lines -- images, vector
+    # figures, detected tables -- are exactly the ones that hide the gutter,
+    # and they are excluded here and nowhere else: pass 2 still runs over
+    # every block, because by then the columns are known and a spanning
+    # artifact can be recognised as spanning and set aside on its own merit.
+    #
+    # A full-width *text* block, an abstract, still votes, which is correct:
+    # it is text, and it is only able to outweigh the columns when it is
+    # about as tall as they are. Measured, that needs a 25-line abstract
+    # over 10-line columns, which is not a page layout that occurs.
+    text_blocks = [b for b in blocks if b.get("lines")]
+    rough = _low_coverage_runs(text_blocks, page_width, GUTTER_ROUGH_RATIO)
     if not rough:
         return []
 

@@ -80,3 +80,81 @@ def test_short_prose_away_from_a_figure_is_not_flagged(tmp_path: Path):
     c.save()
 
     assert not any("tiny BODY regions" in f for f in _flags(path))
+
+
+# --- the missed gutter (DPR pages 2 and 3) ---------------------------------
+
+
+def _two_column_page_under_a_tall_figure(path: Path) -> Path:
+    """Two columns beneath a full-width figure tall enough to hide them."""
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+
+    page_w, page_h = letter
+    margin, gutter = 54.0, 30.0
+    col_w = (page_w - 2 * margin - gutter) / 2
+
+    c = canvas.Canvas(str(path), pagesize=letter)
+    y = page_h - margin
+    c.setFont("Helvetica-Bold", 16)
+    c.drawString(margin, y, "Dense Passage Retrieval")
+    y -= 26
+
+    c.setLineWidth(0.8)
+    c.rect(margin, y - 400, page_w - 2 * margin, 400)
+    for k in range(1, 6):
+        c.line(margin + k * 80, y - 394, margin + k * 80, y - 6)
+    c.setFont("Helvetica", 8)
+    c.drawString(margin, y - 412, "Figure 1: a full-width plot.")
+    y -= 430
+
+    for x in (margin, margin + col_w + gutter):
+        yy = y
+        c.setFont("Helvetica", 9)
+        for i in range(8):
+            c.drawString(x, yy, f"dense passage retrieval line {i}")
+            yy -= 12
+    c.showPage()
+    c.save()
+    return path
+
+
+def _gutters_before_the_fix(blocks, page_width):
+    """find_gutters as it was: every block votes in the rough pass."""
+    rough = layout._low_coverage_runs(blocks, page_width, layout.GUTTER_ROUGH_RATIO)
+    if not rough:
+        return []
+    columns = layout.columns_from_gutters(rough, page_width)
+    within = [b for b in blocks if not layout._crosses_columns(b, columns)]
+    return layout._low_coverage_runs(within, page_width, layout.GUTTER_STRICT_RATIO)
+
+
+def test_it_catches_a_gutter_the_detector_missed(tmp_path: Path, monkeypatch):
+    """Reintroduce the bug: with artifacts voting in the rough pass, the
+    figure fills the gutter bin and the page reads as one column."""
+    page = _two_column_page_under_a_tall_figure(tmp_path / "missed.pdf")
+    monkeypatch.setattr(layout, "find_gutters", _gutters_before_the_fix)
+    assert any("corridor runs down the page" in f for f in _flags(page))
+
+
+def test_the_fixed_detector_leaves_that_page_clean(tmp_path: Path):
+    page = _two_column_page_under_a_tall_figure(tmp_path / "fixed.pdf")
+    assert not any("corridor runs down the page" in f for f in _flags(page))
+
+
+def test_a_single_column_page_is_not_flagged_for_a_missing_gutter(tmp_path: Path):
+    """One column with no corridor is one column, not a missed gutter."""
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+
+    path = tmp_path / "single.pdf"
+    page_w, page_h = letter
+    c = canvas.Canvas(str(path), pagesize=letter)
+    y = page_h - 54
+    c.setFont("Helvetica", 10)
+    for i in range(40):
+        c.drawString(54, y, "A single column of running text set the full width, %d." % i)
+        y -= 13
+    c.showPage()
+    c.save()
+    assert not any("corridor runs down the page" in f for f in _flags(path))

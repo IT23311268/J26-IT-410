@@ -124,10 +124,17 @@ def chunk_regions(regions: list[LayoutRegion], paper_id: str) -> list[Chunk]:
     buffer: list[LayoutRegion] = []
     buffered_chars = 0
 
+    # A chunk built from one heading and nothing else. It happens when two
+    # headings follow each other -- "3. Method" then "3.1 Encoder" -- and
+    # the second one flushes the first on its own.
+    heading_only: set[int] = set()
+
     def flush() -> None:
         nonlocal buffered_chars
         if not buffer:
             return
+        if len(buffer) == 1 and buffer[0].region_type is RegionType.HEADING:
+            heading_only.add(len(chunks))
         chunks.append(_build_chunk(buffer, paper_id, len(chunks)))
         buffer.clear()
         buffered_chars = 0
@@ -161,11 +168,66 @@ def chunk_regions(regions: list[LayoutRegion], paper_id: str) -> list[Chunk]:
         buffered_chars += len(region.text)
 
     flush()
-    return _merge_runts(chunks, standalone, paper_id)
+    return _merge_runts(chunks, standalone, heading_only, paper_id)
+
+
+def _merge_lone_headings(
+    chunks: list[Chunk], heading_ids: set[str], standalone_ids: set[str]
+) -> list[Chunk]:
+    """Fold a chunk that is only a heading into the text it introduces.
+
+    "3. Method" on its own retrieves nothing: it has no content to match
+    against, and it takes the heading away from the paragraphs under it,
+    which is the one place that heading is useful. The runt rule below
+    cannot help, because it merges backwards and the chunk before a
+    heading belongs to the previous section.
+
+    Forward only, and only within a section: a heading that opens a
+    section whose first chunk is classified elsewhere stays as it is
+    rather than carrying one section's heading into another's text.
+    """
+    out: list[Chunk] = []
+    index = 0
+
+    while index < len(chunks):
+        chunk = chunks[index]
+        following = chunks[index + 1] if index + 1 < len(chunks) else None
+
+        if (
+            chunk.chunk_id in heading_ids
+            and following is not None
+            and following.chunk_id not in standalone_ids
+            and following.section == chunk.section
+        ):
+            merged_text = f"{chunk.text}\n{following.text}"
+            out.append(
+                chunk.model_copy(
+                    update={
+                        "text": merged_text,
+                        "page_end": following.page_end,
+                        "token_count": _token_estimate(merged_text),
+                        "bbox": (
+                            chunk.bbox
+                            if chunk.page_end == following.page_end
+                            else None
+                        ),
+                    }
+                )
+            )
+            index += 2
+            continue
+
+        out.append(chunk)
+        index += 1
+
+    return out
 
 
 def _merge_runts(
-    chunks: list[Chunk], standalone: set[int], paper_id: str
+    chunks: list[Chunk],
+    standalone: set[int],
+    heading_only: set[int],
+    paper_id: str,
 ) -> list[Chunk]:
     """Fold a too-short chunk into the one before it, same section only.
 
@@ -180,12 +242,19 @@ def _merge_runts(
     the paragraph above — which is exactly the coupling the caption
     chunk exists to avoid.
     """
+    # Both sets index the list as it was built, and the forward merge
+    # below shortens it. Keying on chunk_id instead carries the marks
+    # through; the ids are rewritten once at the end anyway.
+    standalone_ids = {chunks[i].chunk_id for i in standalone}
+    heading_ids = {chunks[i].chunk_id for i in heading_only}
+    chunks = _merge_lone_headings(chunks, heading_ids, standalone_ids)
+
     out: list[Chunk] = []
 
-    for index, chunk in enumerate(chunks):
+    for chunk in chunks:
         if (
             out
-            and index not in standalone
+            and chunk.chunk_id not in standalone_ids
             and len(chunk.text) < MIN_CHUNK_CHARS
             and out[-1].section == chunk.section
         ):
