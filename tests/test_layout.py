@@ -585,3 +585,122 @@ def test_a_number_in_the_middle_of_the_page_is_kept(tmp_path: Path):
 
     regions = extract_regions(path, "mid")
     assert any("(3)" in r.text for r in regions)
+
+
+# --------------------------------------------- full-page background panels
+
+def _slide(path, *, background: bool):
+    """A lecture slide: optionally laid out over a full-page panel."""
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.pdfgen import canvas
+
+    width, height = landscape(A4)
+    c = canvas.Canvas(str(path), pagesize=landscape(A4))
+    if background:
+        c.setFillColorRGB(0.93, 0.95, 0.98)
+        c.rect(0, 0, width, height, stroke=0, fill=1)
+        c.setFillColorRGB(0, 0, 0)
+    c.setFont("Helvetica-Bold", 22)
+    c.drawString(60, height - 80, "Compute and Storage, Part II")
+    c.setFont("Helvetica", 14)
+    y = height - 130
+    for line in (
+        "Object storage decouples capacity from compute.",
+        "Block storage is attached to a single instance at a time.",
+        "File storage exposes a shared POSIX namespace.",
+    ):
+        c.drawString(60, y, line)
+        y -= 30
+    c.showPage()
+    c.save()
+    return path
+
+
+def _kinds(regions):
+    from collections import Counter
+
+    return Counter(r.region_type.value for r in regions)
+
+
+def test_background_panel_does_not_swallow_the_slide(tmp_path):
+    """A panel spanning the page is a vector drawing like any other, so
+    every text block sits inside it and absorption empties the page.
+    Measured on a lecture deck: the flat extractor read 4 blocks and
+    this stage returned none."""
+    from ingestion.layout import extract_regions
+
+    regions = extract_regions(_slide(tmp_path / "bg.pdf", background=True),
+                              "slide")
+    kinds = _kinds(regions)
+    assert kinds["body"] + kinds["heading"] >= 3
+
+
+def test_background_panel_is_still_reported_as_a_figure(tmp_path):
+    """Keeping the text must not cost the artifact: Box 6 still needs
+    the panel."""
+    from ingestion.layout import extract_regions
+
+    regions = extract_regions(_slide(tmp_path / "bg.pdf", background=True),
+                              "slide")
+    assert _kinds(regions)["figure"] >= 1
+
+
+def test_slide_without_a_panel_is_unchanged(tmp_path):
+    from ingestion.layout import extract_regions
+
+    plain = _kinds(extract_regions(_slide(tmp_path / "p.pdf",
+                                          background=False), "slide"))
+    panelled = _kinds(extract_regions(_slide(tmp_path / "b.pdf",
+                                             background=True), "slide"))
+    assert plain["body"] + plain["heading"] == (
+        panelled["body"] + panelled["heading"]
+    )
+
+
+def test_a_slide_over_a_panel_still_yields_chunks(tmp_path):
+    """The defect as the consumer saw it: zero chunks from a deck that
+    plainly has text on it."""
+    from ingestion.chunking import chunk_regions
+    from ingestion.layout import extract_regions
+    from ingestion.sections import assign_sections
+
+    regions = assign_sections(
+        extract_regions(_slide(tmp_path / "bg.pdf", background=True), "slide")
+    )
+    assert chunk_regions(regions, "slide")
+
+
+def test_a_figure_still_absorbs_its_own_labels(tmp_path):
+    """The guard must not switch absorption off in general: a chart's
+    axis labels still belong to the chart, not to the prose."""
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+
+    from ingestion.layout import extract_regions
+
+    width, height = letter
+    pdf = tmp_path / "chart.pdf"
+    c = canvas.Canvas(str(pdf), pagesize=letter)
+    top = height - 54
+    c.setLineWidth(0.8)
+    c.rect(54, top - 300, width - 108, 300)
+    for k in range(1, 7):
+        c.line(54 + k * 72, top - 292, 54 + k * 72, top - 8)
+    c.setFont("Helvetica", 7)
+    for k in range(1, 6):                      # axis labels inside the chart
+        c.drawString(54 + k * 72, top - 296, f"{k * 10}")
+    c.setFont("Helvetica", 8)
+    c.drawString(54, top - 314, "Figure 1: throughput against batch size.")
+    c.setFont("Helvetica", 10)
+    y = top - 344
+    for i in range(8):                         # prose outside the chart
+        c.drawString(54, y, f"Body text line {i} sits below the figure.")
+        y -= 14
+    c.showPage()
+    c.save()
+
+    texts = [r.text for r in extract_regions(pdf, "chart")
+             if r.region_type.value == "body"]
+    assert texts, "the prose below the figure must survive"
+    assert not any(t.strip() in {"10", "20", "30", "40", "50"} for t in texts), \
+        "axis labels must stay absorbed into the chart"
