@@ -862,12 +862,16 @@ def absorb_text_into_figures(blocks: list[dict]) -> list[dict]:
     grow_figures_to_their_labels(blocks)
 
     kept: list[dict] = []
+    absorbed: list[tuple[dict, dict, str]] = []
+    had_text = False
+
     for block in blocks:
         if block.get("type") == 1:
             kept.append(block)
             continue
 
         text = _block_text(block)
+        had_text = had_text or bool(text)
         if CAPTION_RE.match(text):
             kept.append(block)  # a caption stays a caption, wherever it sits
             continue
@@ -883,8 +887,29 @@ def absorb_text_into_figures(blocks: list[dict]) -> list[dict]:
         if host is None:
             kept.append(block)
         elif text:
-            host.setdefault("absorbed_text", []).append(text)
+            absorbed.append((host, block, text))
+        else:
+            kept.append(block)
 
+    # A figure never swallows every word on the page. A slide or a
+    # poster is often laid out over a panel that spans the whole page,
+    # and a panel is a vector drawing like any other: every text block
+    # sits inside it, every one is absorbed, and the page emits no prose
+    # at all -- measured on a lecture deck where the flat extractor read
+    # 4 blocks, pdfplumber 93, and this stage returned 0 chunks.
+    #
+    # Stated as a rule rather than a threshold on area, because there is
+    # no page-fraction that separates the two cleanly: a genuine
+    # full-page chart reaches 0.645 of the page and a background panel
+    # starts around 0.70. The harm is unambiguous even where the cause
+    # is not, so the harm is what the rule tests. Where a page truly
+    # holds nothing but a figure and its labels, those labels stay as
+    # prose, which keeps the page readable instead of empty.
+    if had_text and not any(_block_text(b) for b in kept):
+        return kept + [block for _, block, _ in absorbed]
+
+    for host, _, text in absorbed:
+        host.setdefault("absorbed_text", []).append(text)
     return kept
 
 
