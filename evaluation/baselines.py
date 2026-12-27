@@ -115,7 +115,13 @@ def grobid(pdf: Path, url: str = GROBID_URL, timeout: int = 180) -> BaselineResu
     It runs as a service, so it is unavailable unless the container is
     up::
 
-        docker run --rm -p 8070:8070 lfoppiano/grobid:0.8.1
+        docker run --rm --init --ulimit core=0 -p 8070:8070 \
+            grobid/grobid:0.8.2-crf
+
+    The CRF-only image is the one to use here: about 500 MB against
+    roughly 9 GB for the full image, no GPU needed, and faster. The
+    deep-learning models in the full image improve citation and
+    affiliation parsing, neither of which this comparison measures.
 
     The call is made with `requests` if it is importable and with curl
     otherwise, because this repository does not depend on requests for
@@ -125,8 +131,8 @@ def grobid(pdf: Path, url: str = GROBID_URL, timeout: int = 180) -> BaselineResu
     if tei is None:
         return BaselineResult(
             "grobid", [], available=False,
-            note=f"no GROBID service at {url} "
-                 f"(docker run --rm -p 8070:8070 lfoppiano/grobid:0.8.1)",
+            note=f"no GROBID service at {url} (docker run --rm --init "
+                 f"--ulimit core=0 -p 8070:8070 grobid/grobid:0.8.2-crf)",
         )
 
     try:
