@@ -16,11 +16,42 @@ for a page of a research paper is a few dozen. Nothing here needs scipy.
 from __future__ import annotations
 
 import re
+import unicodedata
+
+
+#: Everything that is not a letter or a digit. Punctuation, spaces,
+#: hyphens and line breaks all go, because every tool writes them
+#: differently and none of those differences is a reading-order error.
+_NOISE = re.compile(r"[^a-z0-9]+")
 
 
 def normalise(text: str) -> str:
-    """Whitespace and case folded away, so matching is about the words."""
-    return re.sub(r"\s+", " ", text).strip().lower()
+    """Fold a string to the form every tool can be compared on.
+
+    The tools disagree about how to write the same sentence, and an
+    exact match punishes that disagreement as if the text were missing.
+    A word broken across a line is the clearest case: a page holding
+
+        ...is usually imple-
+        mented using TF-IDF...
+
+    comes back from this component as "imple- mented", because it joins
+    the lines and leaves the hyphen, and from GROBID as "implemented",
+    because it repairs the break. Both are faithful; only one of them
+    matched, and the ground truth was drafted from this component's own
+    output, so the conventions in it were this component's. Measured on
+    the DPR paper before this was fixed: recall 1.000 for us, 0.127 for
+    pdfplumber and 0.079 for GROBID, against 105 blocks of perfectly
+    reasonable GROBID output. That is not a result about reading order,
+    it is a result about spelling, and it flattered this component.
+
+    So the comparison runs on letters and digits alone: NFKC first, so
+    that the ligatures a typesetter leaves in a PDF ("eﬃcient") fold
+    into their letters, then case, then everything else dropped. Word
+    boundaries go with it, which in principle allows a spurious match;
+    at the length of a ground-truth sentence that is not a real risk.
+    """
+    return _NOISE.sub("", unicodedata.normalize("NFKC", text).lower())
 
 
 def kendall_tau_b(ranks: list[int]) -> float:

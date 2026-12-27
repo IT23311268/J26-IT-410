@@ -118,7 +118,10 @@ def test_recall_counts_surviving_sentences():
 
 
 def test_normalise_folds_whitespace_and_case():
-    assert normalise("  A  B\nC ") == "a b c"
+    """Whitespace goes entirely, not down to single spaces: the tools
+    disagree about where a line ends, and that is not a reading-order
+    error. See the spelling tests at the foot of this file."""
+    assert normalise("  A  B\nC ") == "abc"
 
 
 # ------------------------------------------------------------ baselines
@@ -436,3 +439,132 @@ def test_pairwise_scoring_is_not_decided_by_the_weakest_tool(monkeypatch,
     ours_shared = recovered(SENTENCES, SENTENCES) & recovered(SENTENCES,
                                                               SENTENCES)
     assert len(ours_shared) == 4
+
+
+# ---------------------------------------- comparable text, not spelling
+
+def test_a_word_broken_across_a_line_matches_either_way():
+    """The case that distorted the first GROBID run. A page holding
+    "imple-\\nmented" comes back from this component with the hyphen
+    kept and from GROBID with the break repaired. Both are faithful."""
+    from evaluation.order_metric import normalise
+
+    assert normalise("is usually imple- mented using") == \
+           normalise("is usually implemented using")
+    assert normalise("is usually imple-\nmented using") == \
+           normalise("is usually implemented using")
+
+
+def test_typesetter_ligatures_fold_into_their_letters():
+    from evaluation.order_metric import normalise
+
+    assert normalise("keywords e\ufb03ciently") == normalise("keywords efficiently")
+    assert normalise("the \ufb01rst") == normalise("the first")
+
+
+def test_quote_and_dash_styles_do_not_decide_a_match():
+    from evaluation.order_metric import normalise
+
+    assert normalise("\u201cWho is the bad guy?\u201d") == normalise('"Who is the bad guy?"')
+    assert normalise("state\u2013of\u2013the\u2013art") == normalise("state-of-the-art")
+
+
+def test_normalise_still_separates_genuinely_different_text():
+    """Folding must not go so far that everything matches everything."""
+    from evaluation.order_metric import normalise
+
+    assert normalise("dense retrieval") != normalise("sparse retrieval")
+    assert normalise("top-20 accuracy") != normalise("top-50 accuracy")
+
+
+def test_recall_no_longer_punishes_a_tool_for_its_spelling():
+    """Before the fix this scored 0.0: the sentences were all present,
+    written another way."""
+    truth = [
+        "Retrieval in open-domain QA is usually imple- mented using TF-IDF",
+        "which matches keywords e\ufb03ciently with an inverted index",
+    ]
+    grobid_style = [
+        "Retrieval in open-domain QA is usually implemented using TF-IDF",
+        "which matches keywords efficiently with an inverted index",
+    ]
+    assert recall(grobid_style, truth) == 1.0
+    tau, matched, total = order_agreement(grobid_style, truth)
+    assert (matched, total) == (2, 2)
+    assert tau == 1.0
+
+
+# ------------------------------------------- GROBID reads the whole TEI
+
+_TEI_SAMPLE = """<?xml version="1.0"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt><title level="a">Dense Passage Retrieval</title></titleStmt>
+      <sourceDesc><biblStruct><analytic>
+        <author><persName><forename>Vladimir</forename><surname>Karpukhin</surname></persName></author>
+        <author><persName><forename>Barlas</forename><surname>Oguz</surname></persName></author>
+      </analytic></biblStruct></sourceDesc>
+    </fileDesc>
+    <profileDesc>
+      <abstract><div><p>Open-domain question answering relies on retrieval.</p></div></abstract>
+    </profileDesc>
+  </teiHeader>
+  <text>
+    <body>
+      <div><head>1 Introduction</head><p>Open-domain QA is a task.</p></div>
+    </body>
+    <back><div><note place="foot" n="1">The code has been released.</note></div></back>
+  </text>
+</TEI>"""
+
+
+def _grobid_from_tei(monkeypatch, tei: str, tmp_path: Path):
+    import evaluation.baselines as B
+
+    monkeypatch.setattr(B, "_grobid_tei", lambda *a, **k: tei)
+    pdf = tmp_path / "x.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n")
+    return B.grobid(pdf)
+
+
+def test_grobid_reads_the_title_authors_and_abstract(monkeypatch, tmp_path):
+    """TEI keeps these in teiHeader, not body. An adapter that reads
+    only the body drops them and reports a recall that says nothing
+    about GROBID -- measured at 0.524 on the DPR paper before this."""
+    res = _grobid_from_tei(monkeypatch, _TEI_SAMPLE, tmp_path)
+    joined = " ".join(res.blocks)
+    assert "Dense Passage Retrieval" in joined
+    assert "Karpukhin" in joined
+    assert "Open-domain question answering relies on retrieval." in joined
+
+
+def test_grobid_still_reads_the_body(monkeypatch, tmp_path):
+    res = _grobid_from_tei(monkeypatch, _TEI_SAMPLE, tmp_path)
+    joined = " ".join(res.blocks)
+    assert "1 Introduction" in joined
+    assert "Open-domain QA is a task." in joined
+
+
+def test_grobid_reads_footnotes_from_back(monkeypatch, tmp_path):
+    res = _grobid_from_tei(monkeypatch, _TEI_SAMPLE, tmp_path)
+    assert "The code has been released." in " ".join(res.blocks)
+
+
+def test_grobid_keeps_the_header_before_the_body(monkeypatch, tmp_path):
+    """Order is the thing being measured, so the title must not land
+    after the introduction."""
+    res = _grobid_from_tei(monkeypatch, _TEI_SAMPLE, tmp_path)
+    joined = " ".join(res.blocks)
+    assert joined.index("Dense Passage Retrieval") < joined.index("1 Introduction")
+    assert joined.index("relies on retrieval") < joined.index("1 Introduction")
+
+
+def test_grobid_with_a_header_but_no_body_is_still_usable(monkeypatch,
+                                                          tmp_path):
+    tei = _TEI_SAMPLE.replace(
+        "<body>\n      <div><head>1 Introduction</head>"
+        "<p>Open-domain QA is a task.</p></div>\n    </body>", "")
+    res = _grobid_from_tei(monkeypatch, tei, tmp_path)
+    assert res.available
+    assert res.blocks

@@ -142,19 +142,74 @@ def grobid(pdf: Path, url: str = GROBID_URL, timeout: int = 180) -> BaselineResu
                               note=f"TEI did not parse: {exc}")
 
     out: list[str] = []
-    body = root.find(".//t:text/t:body", _TEI)
-    if body is None:
-        return BaselineResult("grobid", [], available=False,
-                              note="TEI contained no body")
 
-    for div in body.iter():
-        tag = div.tag.split("}")[-1]
-        if tag not in {"head", "p"}:
-            continue
-        text = " ".join("".join(div.itertext()).split())
-        if text:
-            out.append(text)
+    # The header first, and in reading order: TEI does not keep the
+    # title, the authors and the abstract in <body> -- they live in
+    # <teiHeader>, which an adapter that reads only the body silently
+    # drops. Measured: reading the body alone put GROBID's recall at
+    # 0.524 on the DPR paper, a figure that says nothing about GROBID
+    # and everything about the adapter. Anyone who knows the format
+    # would see it at once, and it flattered this component.
+    out.extend(_header_blocks(root))
+
+    body = root.find(".//t:text/t:body", _TEI)
+    if body is None and not out:
+        return BaselineResult("grobid", [], available=False,
+                              note="TEI contained neither header nor body")
+
+    if body is not None:
+        for div in body.iter():
+            tag = div.tag.split("}")[-1]
+            if tag not in {"head", "p"}:
+                continue
+            text = " ".join("".join(div.itertext()).split())
+            if text:
+                out.append(text)
+
+    # Footnotes sit outside the body too, in <back>, and a page's
+    # footnotes are part of what a reader reads.
+    back = root.find(".//t:text/t:back", _TEI)
+    if back is not None:
+        for note in back.iter():
+            if note.tag.split("}")[-1] != "note":
+                continue
+            text = " ".join("".join(note.itertext()).split())
+            if text:
+                out.append(text)
+
     return BaselineResult("grobid", out)
+
+
+def _header_blocks(root: ET.Element) -> list[str]:
+    """Title, authors and abstract, in the order a reader meets them."""
+    blocks: list[str] = []
+
+    title = root.find(".//t:teiHeader//t:titleStmt/t:title", _TEI)
+    if title is not None:
+        text = " ".join("".join(title.itertext()).split())
+        if text:
+            blocks.append(text)
+
+    names: list[str] = []
+    for author in root.findall(
+        ".//t:teiHeader//t:sourceDesc//t:author/t:persName", _TEI
+    ):
+        name = " ".join("".join(author.itertext()).split())
+        if name:
+            names.append(name)
+    if names:
+        blocks.append(", ".join(names))
+
+    abstract = root.find(".//t:teiHeader//t:profileDesc/t:abstract", _TEI)
+    if abstract is not None:
+        for para in abstract.iter():
+            if para.tag.split("}")[-1] != "p":
+                continue
+            text = " ".join("".join(para.itertext()).split())
+            if text:
+                blocks.append(text)
+
+    return blocks
 
 
 def _port_is_open(url: str, probe_timeout: float = 1.0) -> bool:
