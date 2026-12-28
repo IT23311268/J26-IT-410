@@ -37,6 +37,13 @@ output always looks essential.
     characters retrieves nothing and takes its heading away from the
     text it introduces.
 
+``useful``
+    The fraction of chunks holding at least one whole authored
+    sentence. A chunk that holds none is a fragment: it retrieves
+    nothing and carries nothing. Unlike ``runt`` it does not mention
+    MIN_CHUNK_CHARS, so it can judge that constant rather than restate
+    it.
+
 ``label``
     The fraction of chunks carrying a section other than UNKNOWN. What
     Box 4 delivers is the label, not the cut: measured on these papers
@@ -123,30 +130,58 @@ def _chunk_sentence_indices(chunk_text: str,
     return [i for i, s in enumerate(truth) if normalise(s) in flat]
 
 
+def _labelled_pages(chunks, truth: list[str]) -> set[int]:
+    """Which pages the ground truth actually covers.
+
+    Labelling is done a few pages at a time while chunking runs over
+    the whole document, so most chunks sit outside the labelled range
+    and can hold no authored sentence by construction. Scoring them
+    deflates every per-chunk metric: `useful` read 0.30 across the
+    board before this, which measured the size of the labelled window
+    and nothing else. The pages are recovered from the chunks that do
+    carry a sentence rather than recorded separately, so the ground
+    truth format does not have to change.
+    """
+    pages: set[int] = set()
+    for chunk in chunks:
+        if _chunk_sentence_indices(chunk.text, truth):
+            pages.update(range(chunk.page_start, chunk.page_end + 1))
+    return pages
+
+
 def score(chunks, truth: list[str]) -> dict[str, float]:
     if not chunks:
         return {"tau": float("nan"), "intact": 0.0, "span": float("nan"),
-                "runt": float("nan"), "label": 0.0, "n": 0}
+                "runt": float("nan"), "useful": 0.0, "label": 0.0,
+                "n": 0}
 
     tau, _, _ = order_agreement([c.text for c in chunks], truth)
 
+    pages = _labelled_pages(chunks, truth)
+    scored = [c for c in chunks
+              if pages and not pages.isdisjoint(
+                  range(c.page_start, c.page_end + 1))] or list(chunks)
+
     held: set[int] = set()
     spans: list[float] = []
-    for chunk in chunks:
+    carrying = 0
+    for chunk in scored:
         idx = _chunk_sentence_indices(chunk.text, truth)
         if not idx:
             continue
+        carrying += 1
         held.update(idx)
         spans.append((max(idx) - min(idx) + 1) / len(idx))
 
-    runts = sum(1 for c in chunks if len(c.text) < CH.MIN_CHUNK_CHARS)
-    labelled = sum(1 for c in chunks if c.section is not SectionType.UNKNOWN)
+    runts = sum(1 for c in scored if len(c.text) < CH.MIN_CHUNK_CHARS)
+    labelled = sum(1 for c in scored if c.section is not SectionType.UNKNOWN)
     return {
         "tau": tau,
         "intact": len(held) / len(truth),
         "span": sum(spans) / len(spans) if spans else float("nan"),
-        "runt": runts / len(chunks),
-        "label": labelled / len(chunks),
+        "runt": runts / len(scored),
+        "useful": carrying / len(scored),
+        "label": labelled / len(scored),
         "n": len(chunks),
     }
 

@@ -704,3 +704,78 @@ def test_a_figure_still_absorbs_its_own_labels(tmp_path):
     assert texts, "the prose below the figure must survive"
     assert not any(t.strip() in {"10", "20", "30", "40", "50"} for t in texts), \
         "axis labels must stay absorbed into the chart"
+
+
+# ------------------------------------------------- narrow column gutters
+
+def _two_column(path, gutter_pt: float):
+    """A two-column page whose gutter is exactly `gutter_pt` wide."""
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+
+    width, height = letter
+    margin = 54.0
+    col = (width - 2 * margin - gutter_pt) / 2
+    left, right = margin, margin + col + gutter_pt
+
+    c = canvas.Canvas(str(path), pagesize=letter)
+    c.setFont("Helvetica", 9)
+    for x, tag in ((left, "L"), (right, "R")):
+        y = height - margin
+        for i in range(24):
+            c.drawString(x, y, f"{tag}{i} dense retrieval over a text index.")
+            y -= 12
+    c.showPage()
+    c.save()
+    return path
+
+
+def _columns_found(path):
+    from ingestion.layout import extract_regions
+
+    regions = extract_regions(path, "g")
+    return len({r.column_index for r in regions
+                if r.column_index is not None})
+
+
+def test_a_narrow_gutter_is_still_a_gutter(tmp_path):
+    """A 14 pt gutter is 2.3% of a Letter page: under the old floor of
+    0.035 and over the current 0.015. The typesetting convention says
+    two-column papers leave 4-6%, but that is the gutter as drawn, not
+    the strip left once the widest line in each column has eaten into
+    it. Measured on the DPR paper, the old floor cost 0.077 of
+    reading-order agreement."""
+    assert _columns_found(_two_column(tmp_path / "narrow.pdf", 14.0)) == 2
+
+
+def test_a_wide_gutter_is_unaffected(tmp_path):
+    assert _columns_found(_two_column(tmp_path / "wide.pdf", 30.0)) == 2
+
+
+def test_the_gutter_floor_sits_inside_its_measured_plateau():
+    """Reading-order agreement held at 0.993 from 0.005 to 0.020 and
+    fell to 0.955 from 0.025 up, so the floor belongs in that band --
+    and not at its edge, because below it lies a false gutter on a
+    single-column page."""
+    from ingestion.layout import MIN_GUTTER_RATIO
+
+    assert 0.005 < MIN_GUTTER_RATIO < 0.020
+
+
+def test_word_spacing_does_not_become_a_gutter(tmp_path):
+    """The floor exists to reject the gaps between words. Lowering it
+    must not let one through."""
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+
+    pdf = tmp_path / "prose.pdf"
+    c = canvas.Canvas(str(pdf), pagesize=letter)
+    c.setFont("Helvetica", 11)
+    y = letter[1] - 72
+    for i in range(30):
+        c.drawString(72, y, "Dense retrieval replaces sparse lexical "
+                            f"matching in open domain question answering {i}.")
+        y -= 16
+    c.showPage()
+    c.save()
+    assert _columns_found(pdf) <= 1
