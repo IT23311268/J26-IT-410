@@ -78,3 +78,6 @@ npm-debug.log*
 data/cache/
 data/raw/uploads/
 web/orchestration/node_modules/
+
+# our own figures for the paper are not corpus data
+!paper/*.pdf
