@@ -65,10 +65,24 @@ import pymupdf  # fitz
 
 from schema.ingestion_schema_v1 import BoundingBox, LayoutRegion, RegionType
 
-# A vertical strip counts as a column gutter once it is this wide. Real
-# two-column papers leave 4-6% of the page width; noise gaps between
-# words are far narrower.
-MIN_GUTTER_RATIO = 0.035
+# A vertical strip counts as a column gutter once it is this wide.
+#
+# Set from a sweep rather than from the typesetting convention. The
+# earlier value, 0.035, came from the observation that two-column
+# papers leave 4-6% of the page width between columns -- true of the
+# gutter as drawn, but not of the strip that survives once the widest
+# line in each column has eaten into it. Measured across two labelled
+# papers, reading-order agreement held at 0.993 from 0.005 to 0.020
+# and fell to 0.955 from 0.025 upward, so the old value sat outside
+# the plateau and was discarding real gutters.
+#
+# The cost of going lower is a false gutter on a single-column page.
+# Twelve single-column controls were checked at every value in the
+# sweep and none reported a second column, so the floor is set in the
+# middle of the measured plateau rather than at its edge.
+#
+#   python -m evaluation.sensitivity data/raw --truth truth.json
+MIN_GUTTER_RATIO = 0.015
 
 # Gutters are found in two passes, because of a chicken-and-egg problem:
 # a gutter is a strip no *column* block touches, but we cannot tell which

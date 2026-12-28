@@ -29,11 +29,15 @@ SENTENCES = [
 
 
 class FakeChunk:
-    """Enough of a Chunk for the metrics: text, and a section label."""
+    """Enough of a Chunk for the metrics: text, a section label, and
+    the pages it covers -- the per-chunk metrics score only the pages
+    the ground truth covers."""
 
-    def __init__(self, text, section=SectionType.METHOD):
+    def __init__(self, text, section=SectionType.METHOD, page=0):
         self.text = text
         self.section = section
+        self.page_start = page
+        self.page_end = page
 
 
 @pytest.fixture
